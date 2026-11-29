@@ -269,3 +269,33 @@ def test_paused_workflow_queues_but_does_not_run(migrated, wf1):
     with db.begin() as c:
         c.execute(text("UPDATE workflows SET status='active' WHERE id=:w"), {"w": ids["workflow_id"]})
     assert run_until_done(engine, clock, db, rid) == "succeeded"
+
+
+def test_401_then_failed_refresh_reports_the_refresh_reason(env):
+    """Real revoked grant: the Sheets call says 401, the refresh then says invalid_grant. The run must record the latter."""
+    def refresh(user_id, ref):
+        raise StepError("google.invalid_grant", "auth", "Token has been expired or revoked")
+    env.engine.refresh_credential = refresh
+    rid = go(env)
+    env.world.sheet_errors = [StepError("google.401", "auth", "Google rejected the access token")]
+    assert run_until_done(env.engine, env.clock, env.db, rid) == "needs_user"
+    r = run_row(env.db, rid)
+    assert r["error_code"] == "google.invalid_grant" and r["lease_owner"] is None
+    with env.db.connect() as c:
+        assert c.execute(text("SELECT status FROM credentials WHERE ref='cred_google_main'")).scalar() == "needs_reconnect"
+
+
+def test_401_with_a_transient_refresh_failure_retries_instead_of_giving_up(env):
+    calls = []
+
+    def refresh(user_id, ref):
+        calls.append(1)
+        if len(calls) == 1:
+            raise StepError("network.unreachable", "transient", "Could not reach Google")
+        return True
+    env.engine.refresh_credential = refresh
+    rid = go(env)
+    env.world.sheet_errors = [StepError("google.401", "auth", "Google rejected the access token")]
+    assert run_until_done(env.engine, env.clock, env.db, rid) == "succeeded"
+    with env.db.connect() as c:
+        assert c.execute(text("SELECT status FROM credentials WHERE ref='cred_google_main'")).scalar() == "healthy"

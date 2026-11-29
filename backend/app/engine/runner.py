@@ -66,6 +66,7 @@ class RunEngine:
         rng: random.Random | None = None,
         refresh_credential: Callable[[UUID, str], bool] | None = None,
         debug_step_delay_s: float = 0,
+        debug_before_step_delay_s: float = 0,
     ):
         self.db = db
         self.handlers = dict(handlers)
@@ -74,6 +75,7 @@ class RunEngine:
         self.max_claims = max_claims
         self.rng = rng or random.Random()
         self.refresh_credential = refresh_credential
+        self.debug_before_step_delay_s = debug_before_step_delay_s   # test hook: pause before a step's handler runs
         self.debug_step_delay_s = debug_step_delay_s   # test hook: pause after a step's effect, before its result is saved
 
     # ------------------------------------------------------------------ ingest
@@ -238,6 +240,10 @@ class RunEngine:
         self._heartbeat(run_id, worker)
         self._log("step_start", run_id=run_id, step=step.id, attempt=attempt)
         sctx = StepContext(run_id, step.id, step.type, params, step.credential, key, attempt, run["user_id"])
+        if self.debug_before_step_delay_s:
+            self._log("debug_before_step_delay", level=logging.WARNING, run_id=run_id, step=step.id,
+                      seconds=self.debug_before_step_delay_s)
+            time.sleep(self.debug_before_step_delay_s)
         try:
             out = handler(sctx)
         except StepError as err:
@@ -267,11 +273,15 @@ class RunEngine:
                   code=err.code, klass=err.klass)
 
         if err.klass == "auth":
-            if retries_used == 0 and self.refresh_credential and step.credential \
-                    and self.refresh_credential(run["user_id"], step.credential):
-                return self._schedule_retry(run_id, worker, step.id, attempt, err, delay=0)
-            self._mark_credential(run["user_id"], step.credential, err)
-            return self._stop(run_id, worker, step.id, attempt, retries_used, err, "needs_user")
+            if retries_used == 0 and self.refresh_credential and step.credential:
+                try:
+                    if self.refresh_credential(run["user_id"], step.credential):
+                        return self._schedule_retry(run_id, worker, step.id, attempt, err, delay=0)
+                except StepError as refresh_err:
+                    err = refresh_err          # the refresh's reason (e.g. google.invalid_grant) is the real one
+            if err.klass == "auth":
+                self._mark_credential(run["user_id"], step.credential, err)
+                return self._stop(run_id, worker, step.id, attempt, retries_used, err, "needs_user")
         if err.klass == "permission":
             return self._stop(run_id, worker, step.id, attempt, retries_used, err, "needs_user")
 

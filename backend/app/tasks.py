@@ -15,7 +15,7 @@ from app.config import get_settings
 from app.db_url import database_url
 from app.engine.errors import StepError
 from app.engine.runner import RunEngine
-from app.google_oauth import make_refresher
+from app.google_oauth import REF, make_refresher
 from app.nodes import build_handlers
 from app.nodes.gmail import due, poll_gmail
 from app.security import Crypto
@@ -38,7 +38,8 @@ def _ctx():
     http = httpx.Client(timeout=20, transport=transport)
     crypto = Crypto(cfg.secret_enc_key, cfg.secret_enc_key_id)
     engine = RunEngine(db, build_handlers(db, crypto, cfg, http), refresh_credential=make_refresher(db, crypto, cfg, http),
-                       debug_step_delay_s=cfg.lemeau_debug_step_delay_s)
+                       debug_step_delay_s=cfg.lemeau_debug_step_delay_s,
+                       debug_before_step_delay_s=cfg.lemeau_debug_before_step_delay_s)
     return cfg, db, http, crypto, engine
 
 
@@ -69,7 +70,15 @@ def poll_triggers() -> int:
             continue
         polled += 1
         try:
-            poll_gmail(db, crypto, cfg, http, engine, wf_id, user_id, spec, now=now)
+            try:
+                poll_gmail(db, crypto, cfg, http, engine, wf_id, user_id, spec, now=now)
+            except StepError as err:
+                if err.klass != "auth":
+                    raise
+                # Google rejected the token: refresh once and try again. A revoked grant fails here with
+                # google.invalid_grant and marks the connection needs_reconnect.
+                engine.refresh_credential(user_id, spec.trigger.credential or REF)
+                poll_gmail(db, crypto, cfg, http, engine, wf_id, user_id, spec, now=now)
         except StepError as err:
             # cursor stays put, so the next poll covers the gap. Record the failure so the UI can say why.
             save_state(db, wf_id, {"last_attempt_at": now.isoformat(),

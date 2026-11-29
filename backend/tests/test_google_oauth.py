@@ -238,4 +238,6 @@ def test_engine_refresher_hook(connected, crypto, cfg):
     refresh = g.make_refresher(db, crypto, cfg, fake.client())
     assert refresh(uid, "cred_google_main") is True
     fake.token_response = (400, {"error": "invalid_grant"})
-    assert refresh(uid, "cred_google_main") is False
+    with pytest.raises(StepError) as e:
+        refresh(uid, "cred_google_main")
+    assert e.value.code == "google.invalid_grant"
