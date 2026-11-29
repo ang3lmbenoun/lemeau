@@ -22,3 +22,5 @@ One phase open at a time. No companion art, canvas or LangGraph code until workf
 
 ## Run the tests (no Docker needed)
 `cd backend && pip install -e ".[dev]" && pytest`
+
+Note: the compose Postgres is published on host port 5433 (container port stays 5432) so it never collides with a Postgres you already run locally on 5432. Containers talk to each other on 5432 as usual.
