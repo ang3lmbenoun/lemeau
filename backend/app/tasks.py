@@ -31,7 +31,11 @@ MAX_RUNS_PER_TICK = 20
 def _ctx():
     cfg = get_settings()
     db = create_engine(database_url(), pool_pre_ping=True)
-    http = httpx.Client(timeout=20)
+    transport = httpx.HTTPTransport()
+    if cfg.lemeau_debug_sheets_429_count:
+        from app.debug_faults import Fail429Transport
+        transport = Fail429Transport(transport, "sheets.googleapis.com", cfg.lemeau_debug_sheets_429_count)
+    http = httpx.Client(timeout=20, transport=transport)
     crypto = Crypto(cfg.secret_enc_key, cfg.secret_enc_key_id)
     engine = RunEngine(db, build_handlers(db, crypto, cfg, http), refresh_credential=make_refresher(db, crypto, cfg, http),
                        debug_step_delay_s=cfg.lemeau_debug_step_delay_s)
