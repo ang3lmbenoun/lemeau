@@ -6,6 +6,7 @@ validated against the schema (types, enum members, length) before anything downs
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -75,7 +76,7 @@ def extract(http: httpx.Client, api_key: str, default_model: str, params: dict[s
         "messages": [{"role": "user", "content": f"<email>\n{str(params['input'])[:MAX_INPUT_CHARS]}\n</email>"}],
     }
     try:
-        r = http.post(URL, headers={"x-api-key": api_key, "anthropic-version": VERSION}, json=body, timeout=60)
+        r = http.post(URL, headers={"x-api-key": api_key, "anthropic-version": VERSION}, json=body, timeout=40)
     except httpx.TransportError as exc:
         raise StepError("network.unreachable", "transient", "Could not reach Anthropic", raw={"type": type(exc).__name__}) from None
     if r.status_code >= 400:
@@ -108,3 +109,70 @@ def _raise_for(r: httpx.Response) -> None:
     if s == 404:
         raise StepError("anthropic.model_not_found", "permanent", f"Anthropic does not know that model. {msg}")
     raise StepError("anthropic.bad_request", "permanent", msg or "Anthropic rejected the request")
+
+
+# ---------------------------------------------------------------- OpenAI-compatible providers (NVIDIA, others later)
+def extract_openai(http: httpx.Client, base_url: str, api_key: str, model: str, params: dict[str, Any], *,
+                   label: str, key_env: str, model_env: str) -> dict:
+    """Same job as extract(), through an OpenAI-style /chat/completions endpoint. The answer is still forced through
+    one function and validated against the schema, so a provider swap changes nothing downstream."""
+    if not api_key:
+        raise StepError(f"{label}.no_key", "permission", f"{key_env} is not set in .env, so the AI step cannot run.")
+    props = parse_schema(params["schema"])
+    body = {
+        "model": model, "temperature": 0, "max_tokens": 400,
+        "messages": [{"role": "system", "content": SYSTEM},
+                     {"role": "user", "content": f"<email>\n{str(params['input'])[:MAX_INPUT_CHARS]}\n</email>"}],
+        "tools": [{"type": "function", "function": {
+            "name": "record", "description": "Record the extracted fields.",
+            "parameters": {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}}}],
+        "tool_choice": {"type": "function", "function": {"name": "record"}},
+    }
+    try:
+        r = http.post(f"{base_url.rstrip('/')}/chat/completions", headers={"Authorization": f"Bearer {api_key}"},
+                      json=body, timeout=40)      # under the 60s run lease, so a slow call cannot outlive its owner
+    except httpx.TransportError as exc:
+        raise StepError("network.unreachable", "transient", f"Could not reach {label}", raw={"type": type(exc).__name__}) from None
+    if r.status_code >= 400:
+        _raise_for_openai(r, label, key_env, model_env)
+    try:
+        msg = r.json()["choices"][0]["message"]
+    except Exception:
+        raise StepError("ai.bad_output", "unknown", "The provider sent a reply we could not read") from None
+    got = None
+    calls = msg.get("tool_calls") or []
+    try:
+        if calls:
+            got = json.loads(calls[0]["function"]["arguments"])
+        else:    # some models answer with the JSON in plain content; it still goes through the same validation
+            m = re.search(r"\{.*\}", msg.get("content") or "", re.S)
+            got = json.loads(m.group(0)) if m else None
+    except (ValueError, KeyError, TypeError):
+        got = None
+    return {**_validate(props, got), "model": model}
+
+
+def _raise_for_openai(r: httpx.Response, label: str, key_env: str, model_env: str) -> None:
+    s = r.status_code
+    try:
+        err = r.json()
+        msg = str(err.get("detail") or (err.get("error") or {}).get("message") or err.get("message") or "")[:300] \
+            if isinstance(err, dict) else ""
+    except Exception:
+        msg = ""
+    try:
+        ra = float(r.headers.get("Retry-After", ""))
+    except ValueError:
+        ra = None
+    if s in (401, 403):
+        raise StepError(f"{label}.auth", "permission", f"{label} rejected the API key. Check {key_env} in .env.")
+    if s == 402:
+        raise StepError(f"{label}.no_credit", "permission", f"The {label} account is out of credit.")
+    if s == 404:
+        raise StepError(f"{label}.model_not_found", "permission",
+                        f"{label} does not serve that model any more. Pick another and set {model_env} in .env. {msg}")
+    if s == 429:
+        raise StepError("http.429", "transient", f"{label} asked us to slow down", retry_after=ra)
+    if s >= 500:
+        raise StepError("http.5xx", "transient", f"{label} had a temporary problem")
+    raise StepError(f"{label}.bad_request", "permanent", msg or f"{label} rejected the request")

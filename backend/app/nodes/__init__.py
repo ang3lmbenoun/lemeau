@@ -3,7 +3,7 @@ from __future__ import annotations
 from app.google_oauth import REF, google_access_token
 from app.google_oauth import _load
 from app.engine.errors import StepError
-from app.nodes.ai import extract
+from app.nodes.ai import extract, extract_openai
 from app.nodes.sheets import upsert_row
 from app.nodes.slack import REF as SLACK_REF, post_message
 
@@ -24,6 +24,13 @@ def build_handlers(db, crypto, cfg, http):
         return post_message(http, blob["bot_token"], ctx.params, ctx.idempotency_key)
 
     def ai_extract(ctx):
+        if cfg.ai_provider == "nvidia":
+            asked = ctx.params.get("model") or ""
+            model = asked if "/" in asked else cfg.nvidia_model      # "claude-haiku" in a spec means "the default"
+            return extract_openai(http, cfg.nvidia_base_url, cfg.nvidia_api_key, model, ctx.params,
+                                  label="nvidia", key_env="NVIDIA_API_KEY", model_env="NVIDIA_MODEL")
+        if cfg.ai_provider != "anthropic":
+            raise StepError("ai.bad_provider", "permission", f"AI_PROVIDER must be anthropic or nvidia, not '{cfg.ai_provider}'.")
         return extract(http, cfg.anthropic_api_key, cfg.anthropic_model, ctx.params)
 
     return {"sheets.upsert_row": sheets_upsert, "slack.post_message": slack_post, "ai.extract": ai_extract}

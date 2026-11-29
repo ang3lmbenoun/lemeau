@@ -17,7 +17,11 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     slack_bot_token: str = ""
+    ai_provider: str = "anthropic"        # anthropic | nvidia
     anthropic_api_key: str = ""
+    nvidia_api_key: str = ""
+    nvidia_model: str = "mistralai/mistral-large-4-1t-a52b"
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
     anthropic_model: str = "claude-haiku-5-5"
     lemeau_debug_sheets_429_count: int = 0   # test only: first N Sheets requests get a fake 429
     lemeau_lease_s: float = 60   # how long a worker owns a run without a heartbeat; raise only for slow-motion tests
