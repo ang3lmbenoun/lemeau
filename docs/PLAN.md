@@ -72,3 +72,8 @@ Billing, teams, roles, sharing. More than 7 node types, marketplace, n8n/Zapier 
 
 ### Phase 1 status update (2026-11-29)
 Done: Gmail poller, Sheets upsert, Celery tasks + beat schedule, workflow API (create/activate/pause/list, runs), workflow #0 JSON in docs/workflows/. 102 tests pass. Next: run workflow #0 against real Gmail and Sheets, then Slack node, ai.extract, heartbeat thread, and the five acceptance checks on real apps.
+
+### Phase 1 status update (2026-11-29, evening)
+Workflow #1 (Gmail -> AI extract -> Jobs sheet -> Slack) ran on the real accounts: extracted Northwind Analytics / Data Analyst / interview, one row, one Slack message. The first AI call timed out (network.unreachable) and the retry succeeded, so the retry path also ran for real.
+Acceptance on real apps: 1 pass, 2 pass, 3 pass (worker killed in both the Sheets and the Slack window, no duplicates), 4 pass (injected 429, three attempts visible), 5 half proven (real revoked access detected by the poller, credential needs_reconnect; the in-run needs_user path is proven only with fakes). Decision: stop there, not worth more rounds of manual timing.
+Open items: Google consent screen must move out of Testing before 2026-12-06 (refresh token expires); AI free tier (NVIDIA) is for development only; heartbeat thread for long steps; rehearsal mode is Phase 3; API has no login yet (localhost only).
