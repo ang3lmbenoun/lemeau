@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     slack_bot_token: str = ""
+    lemeau_debug_step_delay_s: float = 0   # test only: seconds to pause after each step runs, before its result is saved
     google_testing_mode: bool = True      # Testing status: refresh tokens expire after 7 days
 
     @property

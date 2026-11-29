@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import random
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
@@ -64,6 +65,7 @@ class RunEngine:
         max_claims: int = 5,
         rng: random.Random | None = None,
         refresh_credential: Callable[[UUID, str], bool] | None = None,
+        debug_step_delay_s: float = 0,
     ):
         self.db = db
         self.handlers = dict(handlers)
@@ -72,6 +74,7 @@ class RunEngine:
         self.max_claims = max_claims
         self.rng = rng or random.Random()
         self.refresh_credential = refresh_credential
+        self.debug_step_delay_s = debug_step_delay_s   # test hook: pause after a step's effect, before its result is saved
 
     # ------------------------------------------------------------------ ingest
     def compute_event_key(self, spec: WorkflowSpec, payload: dict) -> str:
@@ -242,6 +245,10 @@ class RunEngine:
         except Exception as exc:  # unexpected bug in a handler: treat as unknown, never crash the worker
             err = StepError("engine.unexpected", "unknown", f"{type(exc).__name__}: {exc}", raw={"type": type(exc).__name__})
             return self._on_error(run, worker, step, attempt, retries_used, err, ctx)
+
+        if self.debug_step_delay_s:
+            self._log("debug_step_delay", level=logging.WARNING, run_id=run_id, step=step.id, seconds=self.debug_step_delay_s)
+            time.sleep(self.debug_step_delay_s)
 
         with self.db.begin() as c:
             self._fence(c, run_id, worker)

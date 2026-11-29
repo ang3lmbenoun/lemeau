@@ -33,7 +33,8 @@ def _ctx():
     db = create_engine(database_url(), pool_pre_ping=True)
     http = httpx.Client(timeout=20)
     crypto = Crypto(cfg.secret_enc_key, cfg.secret_enc_key_id)
-    engine = RunEngine(db, build_handlers(db, crypto, cfg, http), refresh_credential=make_refresher(db, crypto, cfg, http))
+    engine = RunEngine(db, build_handlers(db, crypto, cfg, http), refresh_credential=make_refresher(db, crypto, cfg, http),
+                       debug_step_delay_s=cfg.lemeau_debug_step_delay_s)
     return cfg, db, http, crypto, engine
 
 
