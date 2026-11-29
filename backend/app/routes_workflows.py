@@ -1,0 +1,122 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+
+from app.config import Settings, get_settings
+from app.google_oauth import ensure_owner
+from app.nodes import IMPLEMENTED_NODES
+from app.routes_oauth import get_db
+from app.spec import WorkflowSpec
+from app.spec.models import spec_hash
+from app.spec.validator import validate_spec
+from app.trigger_state import save_state
+
+router = APIRouter()
+
+
+def _owner(db: Engine, cfg: Settings) -> UUID:
+    return ensure_owner(db, cfg.lemeau_owner_email)
+
+
+def _credentials(db: Engine, user_id: UUID) -> dict:
+    with db.connect() as c:
+        rows = c.execute(text("SELECT ref, provider, status FROM credentials WHERE user_id=:u"), {"u": user_id}).all()
+    return {r[0]: {"provider": r[1], "status": r[2]} for r in rows}
+
+
+def _issues(spec: WorkflowSpec, creds: dict) -> list[dict]:
+    out = [{"code": i.code, "path": i.path, "message": i.message, "severity": i.severity}
+           for i in validate_spec(spec, credentials=creds)]
+    for node in [spec.trigger, *spec.steps]:
+        if node.type not in IMPLEMENTED_NODES:
+            out.append({"code": "node.not_built_yet", "path": node.id, "severity": "error",
+                        "message": f"{node.type} is not built yet, so this workflow cannot run."})
+    return out
+
+
+@router.post("/workflows")
+def create_workflow(body: dict, db: Engine = Depends(get_db), cfg: Settings = Depends(get_settings)):
+    user_id = _owner(db, cfg)
+    try:
+        spec = WorkflowSpec.model_validate(body)
+    except Exception as exc:
+        raise HTTPException(422, {"code": "spec.invalid", "message": str(exc)[:1500]})
+    issues = _issues(spec, _credentials(db, user_id))
+    if any(i["severity"] == "error" for i in issues):
+        raise HTTPException(422, {"code": "spec.rejected", "issues": issues})
+    with db.begin() as c:
+        wf = c.execute(text("INSERT INTO workflows(user_id, name) VALUES (:u, :n) RETURNING id"),
+                       {"u": user_id, "n": spec.meta.name}).scalar()
+        ver = c.execute(text(
+            "INSERT INTO workflow_versions(workflow_id, version, spec, plain_summary, spec_hash) "
+            "VALUES (:w, 1, CAST(:s AS jsonb), :p, :h) RETURNING id"),
+            {"w": wf, "s": json.dumps(body), "p": spec.meta.plain_summary, "h": spec_hash(spec)}).scalar()
+        c.execute(text("UPDATE workflows SET current_version_id=:v WHERE id=:w"), {"v": ver, "w": wf})
+    return {"id": str(wf), "status": "draft", "warnings": issues}
+
+
+def _set_status(db: Engine, wf_id: UUID, status: str, frm: tuple[str, ...]) -> None:
+    with db.begin() as c:
+        n = c.execute(text("UPDATE workflows SET status=:s WHERE id=:w AND status = ANY(:f)"),
+                      {"s": status, "w": wf_id, "f": list(frm)}).rowcount
+    if not n:
+        raise HTTPException(409, {"code": "workflow.bad_state", "message": f"cannot move to {status} from here"})
+
+
+@router.post("/workflows/{wf_id}/activate")
+def activate(wf_id: UUID, db: Engine = Depends(get_db), cfg: Settings = Depends(get_settings)):
+    user_id = _owner(db, cfg)
+    with db.connect() as c:
+        row = c.execute(text("SELECT v.spec FROM workflows w JOIN workflow_versions v ON v.id=w.current_version_id "
+                             "WHERE w.id=:w AND w.user_id=:u"), {"w": wf_id, "u": user_id}).first()
+    if row is None:
+        raise HTTPException(404, {"code": "workflow.not_found"})
+    issues = _issues(WorkflowSpec.model_validate(row[0]), _credentials(db, user_id))
+    if any(i["severity"] == "error" for i in issues):
+        raise HTTPException(422, {"code": "spec.rejected", "issues": issues})
+    _set_status(db, wf_id, "active", ("draft", "paused", "error"))
+    # Start the Gmail cursor at "now" the first time: only mail that arrives after activation is processed.
+    from app.trigger_state import get_state
+    if not get_state(db, wf_id).get("cursor"):
+        now = datetime.now(timezone.utc).isoformat()
+        save_state(db, wf_id, {"cursor": now, "last_polled_at": None})
+    return {"id": str(wf_id), "status": "active"}
+
+
+@router.post("/workflows/{wf_id}/pause")
+def pause(wf_id: UUID, db: Engine = Depends(get_db)):
+    _set_status(db, wf_id, "paused", ("active",))
+    return {"id": str(wf_id), "status": "paused"}
+
+
+@router.get("/workflows")
+def list_workflows(db: Engine = Depends(get_db)):
+    with db.connect() as c:
+        rows = c.execute(text("SELECT id, name, status, created_at FROM workflows ORDER BY created_at DESC")).mappings().all()
+    return [{**r, "id": str(r["id"])} for r in rows]
+
+
+@router.get("/runs")
+def list_runs(limit: int = 20, db: Engine = Depends(get_db)):
+    with db.connect() as c:
+        rows = c.execute(text("SELECT id, workflow_id, status, error_code, created_at, finished_at FROM runs "
+                              "ORDER BY created_at DESC LIMIT :n"), {"n": min(limit, 100)}).mappings().all()
+    return [{**r, "id": str(r["id"]), "workflow_id": str(r["workflow_id"])} for r in rows]
+
+
+@router.get("/runs/{run_id}")
+def get_run(run_id: UUID, db: Engine = Depends(get_db)):
+    with db.connect() as c:
+        run = c.execute(text("SELECT id, workflow_id, status, error_code, error_facts, claim_count, created_at, finished_at "
+                             "FROM runs WHERE id=:r"), {"r": run_id}).mappings().first()
+        if run is None:
+            raise HTTPException(404, {"code": "run.not_found"})
+        steps = c.execute(text("SELECT step_id, attempt, status, error_code, output FROM run_steps WHERE run_id=:r "
+                               "ORDER BY step_id, attempt"), {"r": run_id}).mappings().all()
+    return {"run": {**run, "id": str(run["id"]), "workflow_id": str(run["workflow_id"])}, "steps": [dict(s) for s in steps]}

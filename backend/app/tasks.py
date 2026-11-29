@@ -1,0 +1,75 @@
+"""Celery entry points. Thin on purpose: all behaviour lives in RunEngine and the node modules."""
+from __future__ import annotations
+
+import logging
+import os
+import socket
+from datetime import datetime, timezone
+from functools import lru_cache
+
+import httpx
+from sqlalchemy import create_engine, text
+
+from app.celery_app import celery_app
+from app.config import get_settings
+from app.db_url import database_url
+from app.engine.errors import StepError
+from app.engine.runner import RunEngine
+from app.google_oauth import make_refresher
+from app.nodes import build_handlers
+from app.nodes.gmail import due, poll_gmail
+from app.security import Crypto
+from app.spec import WorkflowSpec
+from app.trigger_state import get_state, save_state
+
+log = logging.getLogger("lemeau.tasks")
+WORKER_ID = f"{socket.gethostname()}:{os.getpid()}"
+MAX_RUNS_PER_TICK = 20
+
+
+@lru_cache
+def _ctx():
+    cfg = get_settings()
+    db = create_engine(database_url(), pool_pre_ping=True)
+    http = httpx.Client(timeout=20)
+    crypto = Crypto(cfg.secret_enc_key, cfg.secret_enc_key_id)
+    engine = RunEngine(db, build_handlers(db, crypto, cfg, http), refresh_credential=make_refresher(db, crypto, cfg, http))
+    return cfg, db, http, crypto, engine
+
+
+@celery_app.task(name="lemeau.work_runs")
+def work_runs() -> int:
+    _, _, _, _, engine = _ctx()
+    done = 0
+    while done < MAX_RUNS_PER_TICK and engine.work_once(WORKER_ID):
+        done += 1
+    return done
+
+
+@celery_app.task(name="lemeau.poll_triggers")
+def poll_triggers() -> int:
+    cfg, db, http, crypto, engine = _ctx()
+    now = datetime.now(timezone.utc)
+    with db.connect() as c:
+        rows = c.execute(text(
+            "SELECT w.id, w.user_id, v.spec FROM workflows w JOIN workflow_versions v ON v.id = w.current_version_id "
+            "WHERE w.status = 'active'")).all()
+    polled = 0
+    for wf_id, user_id, spec_json in rows:
+        spec = WorkflowSpec.model_validate(spec_json)
+        if spec.trigger.type != "gmail.new_message":
+            continue
+        state = get_state(db, wf_id)
+        if not due(spec, state, now):
+            continue
+        polled += 1
+        try:
+            poll_gmail(db, crypto, cfg, http, engine, wf_id, user_id, spec, now=now)
+        except StepError as err:
+            # cursor stays put, so the next poll covers the gap. Record the failure so the UI can say why.
+            save_state(db, wf_id, {"last_attempt_at": now.isoformat(),
+                                   "last_error": {"code": err.code, "message": err.message, "at": now.isoformat()}})
+            log.warning("event=gmail_poll_failed workflow_id=%s code=%s", wf_id, err.code)
+        else:
+            save_state(db, wf_id, {"last_attempt_at": now.isoformat()})
+    return polled

@@ -68,3 +68,7 @@ Acceptance (gate for v1)
 
 ## Skip in v1
 Billing, teams, roles, sharing. More than 7 node types, marketplace, n8n/Zapier import. Webhook authoring UI. Gmail Pub/Sub push. Public Google verification. Generative avatar art, voice, 3D. Drag-to-wire edge editing. Loops, sub-workflows, parallel fan-out, agent node. Cross-user learning. Version diff UI, import/export. Autonomous third-party sends.
+
+
+### Phase 1 status update (2026-11-29)
+Done: Gmail poller, Sheets upsert, Celery tasks + beat schedule, workflow API (create/activate/pause/list, runs), workflow #0 JSON in docs/workflows/. 102 tests pass. Next: run workflow #0 against real Gmail and Sheets, then Slack node, ai.extract, heartbeat thread, and the five acceptance checks on real apps.

@@ -67,7 +67,7 @@ Explain prompt: "You are {name}. Tone: {tone}. Use ONLY the facts in ERROR_FACTS
   "schema_version": "1.0",
   "meta": {"name": "Job replies to Sheet and Slack", "created_by": "companion",
            "plain_summary": "When a job-related email arrives, add a row to your Job Tracker sheet and post a short note in #job-search."},
-  "trigger": {"id": "t_gmail", "type": "gmail.new_message", "credential": "cred_gmail_main",
+  "trigger": {"id": "t_gmail", "type": "gmail.new_message", "credential": "cred_google_main",
               "params": {"query": "label:jobs OR subject:(application OR interview OR offer)", "poll_interval_s": 120},
               "event_key": "{{ message.id }}"},
   "steps": [

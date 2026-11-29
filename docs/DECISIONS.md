@@ -30,3 +30,11 @@
 - DB password is now written once (POSTGRES_PASSWORD) and the URL is built from parts. Cause: a password with $ % ! @ broke the single DATABASE_URL.
 - Google OAuth: External audience, Testing status, Angel is the only test user. Scopes: gmail.readonly + spreadsheets (+ openid email for the account label). No send/modify scopes. Refresh tokens expire after 7 days in Testing (confirmed by Google support replies); credentials.expires_at stores issued+7d so the UI can warn. Plan: switch to In production (unverified, personal use) after the acceptance checks.
 - Single-user dev mode: connections belong to the user whose email is LEMEAU_OWNER_EMAIL. Real login comes later. No PKCE yet (confidential web client with state + secret).
+
+## 2026-11-29 (real nodes, Celery, workflow API)
+- Gmail trigger polls a time window `({query}) after:{cursor-600s}` instead of using history ids. The engine's unique (workflow_id, event_key) absorbs the overlap, so a missed poll or Gmail's search delay costs nothing and there is no history id to expire. Cursor lives in `trigger_state` (migration 0003). No backfill: the cursor starts at activation time.
+- One Google credential (`cred_google_main`) covers Gmail and Sheets.
+- Sheets writes use `valueInputOption=RAW` so a value like `=HYPERLINK(...)` is stored as text. The key value must equal the value written in the key column, or the row could never be found again.
+- Compose publishes API and Postgres on 127.0.0.1 only. The API has no auth yet.
+- Celery beat: `lemeau.work_runs` every 5s, `lemeau.poll_triggers` every 30s (each workflow polls on its own `poll_interval_s`).
+- The workflow API refuses node types without a real handler (`IMPLEMENTED_NODES`), so a workflow cannot be activated and then fail on its first run.

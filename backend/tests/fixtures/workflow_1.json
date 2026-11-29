@@ -8,7 +8,7 @@
   "trigger": {
     "id": "t_gmail",
     "type": "gmail.new_message",
-    "credential": "cred_gmail_main",
+    "credential": "cred_google_main",
     "params": {
       "query": "label:jobs OR subject:(application OR interview OR offer)",
       "poll_interval_s": 120

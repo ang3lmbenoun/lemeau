@@ -5,9 +5,11 @@ from sqlalchemy import create_engine, text
 
 from app.db_url import database_url
 from app.routes_oauth import router as oauth_router
+from app.routes_workflows import router as workflows_router
 
 app = FastAPI(title="Lemeau API", version="0.1.0")
 app.include_router(oauth_router)
+app.include_router(workflows_router)
 
 
 @app.get("/health")
