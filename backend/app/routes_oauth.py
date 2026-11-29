@@ -78,3 +78,16 @@ def list_credentials(db: Engine = Depends(get_db)):
             "SELECT ref, provider, account_label, status, expires_at, refresh_token_issued_at, last_verified_at "
             "FROM credentials ORDER BY ref")).mappings().all()
     return [dict(r) for r in rows]
+
+
+@router.post("/credentials/slack/connect")
+def slack_connect(cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto),
+                  db: Engine = Depends(get_db), http: httpx.Client = Depends(get_http)):
+    """Check SLACK_BOT_TOKEN from .env against Slack and store it encrypted."""
+    from fastapi import HTTPException
+    from app.engine.errors import StepError
+    from app.nodes.slack import connect_from_env
+    try:
+        return connect_from_env(db, crypto, cfg, http, g.ensure_owner(db, cfg.lemeau_owner_email))
+    except StepError as err:
+        raise HTTPException(400, {"code": err.code, "message": err.message})

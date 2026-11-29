@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from app.google_oauth import REF, google_access_token
+from app.google_oauth import _load
+from app.engine.errors import StepError
 from app.nodes.sheets import upsert_row
+from app.nodes.slack import REF as SLACK_REF, post_message
 
 # Node types that have a real handler. The API refuses to activate a workflow that uses anything else.
-IMPLEMENTED_NODES = {"gmail.new_message", "sheets.upsert_row"}
+IMPLEMENTED_NODES = {"gmail.new_message", "sheets.upsert_row", "slack.post_message"}
 
 
 def build_handlers(db, crypto, cfg, http):
@@ -12,4 +15,10 @@ def build_handlers(db, crypto, cfg, http):
         token = google_access_token(db, crypto, cfg, http, ctx.user_id, ctx.credential or REF)
         return upsert_row(http, token, ctx.params)
 
-    return {"sheets.upsert_row": sheets_upsert}
+    def slack_post(ctx):
+        blob, status = _load(db, crypto, ctx.user_id, ctx.credential or SLACK_REF)
+        if status in ("needs_reconnect", "revoked"):
+            raise StepError("slack.auth", "auth", "The Slack connection needs to be reconnected")
+        return post_message(http, blob["bot_token"], ctx.params, ctx.idempotency_key)
+
+    return {"sheets.upsert_row": sheets_upsert, "slack.post_message": slack_post}

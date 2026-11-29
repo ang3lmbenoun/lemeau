@@ -38,3 +38,4 @@
 - Compose publishes API and Postgres on 127.0.0.1 only. The API has no auth yet.
 - Celery beat: `lemeau.work_runs` every 5s, `lemeau.poll_triggers` every 30s (each workflow polls on its own `poll_interval_s`).
 - The workflow API refuses node types without a real handler (`IMPLEMENTED_NODES`), so a workflow cannot be activated and then fail on its first run.
+- Slack: bot token from .env is verified with auth.test and stored encrypted as `cred_slack_main` (POST /credentials/slack/connect). Posts carry metadata with the idempotency key; before posting we read the last 24h / 200 messages of the channel and skip if the key is there. If the history cannot be read (missing scope, bot not in channel) the step stops with needs_user rather than posting blind. Needs scopes chat:write, channels:read, channels:history. The auth-refresh hook only acts on Google credentials.

@@ -162,6 +162,11 @@ def google_access_token(db: Engine, crypto: Crypto, cfg: Settings, http: httpx.C
 def make_refresher(db: Engine, crypto: Crypto, cfg: Settings, http: httpx.Client) -> Callable[[UUID, str], bool]:
     """Hook for the run engine: force one refresh after an auth error. True means try the step again."""
     def refresh(user_id: UUID, ref: str) -> bool:
+        with db.connect() as c:
+            provider = c.execute(text("SELECT provider FROM credentials WHERE user_id=:u AND ref=:r"),
+                                 {"u": user_id, "r": ref}).scalar()
+        if provider != "google":      # other providers (Slack bot tokens) have nothing to refresh
+            return False
         try:
             google_access_token(db, crypto, cfg, http, user_id, ref, force_refresh=True)
             return True

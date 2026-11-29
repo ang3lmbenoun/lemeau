@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     lemeau_owner_email: str = ""          # single-user dev mode: who owns the connections
     google_client_id: str = ""
     google_client_secret: str = ""
+    slack_bot_token: str = ""
     google_testing_mode: bool = True      # Testing status: refresh tokens expire after 7 days
 
     @property
