@@ -1,0 +1,126 @@
+{
+  "schema_version": "1.0",
+  "meta": {
+    "name": "Job application tracker",
+    "created_by": "companion",
+    "plain_summary": "When a job-related email arrives, add a row to your Job Tracker sheet and post a short note in #job-search."
+  },
+  "trigger": {
+    "id": "t_gmail",
+    "type": "gmail.new_message",
+    "credential": "cred_google_main",
+    "params": {
+      "query": "label:jobs OR subject:(application OR interview OR offer)",
+      "poll_interval_s": 120
+    },
+    "event_key": "{{ message.id }}"
+  },
+  "steps": [
+    {
+      "id": "extract",
+      "type": "ai.extract",
+      "params": {
+        "model": "claude-haiku",
+        "input": "{{ trigger.message.subject }}\n{{ trigger.message.snippet }}",
+        "schema": {
+          "company": "string",
+          "role": "string",
+          "status": "enum[applied, interview, rejected, offer, other]"
+        },
+        "cache_key": "{{ trigger.message.id }}",
+        "defaults": {
+          "company": "(unknown)",
+          "role": "(unknown)",
+          "status": "other"
+        }
+      },
+      "retry": {
+        "max": 2,
+        "backoff": "exp",
+        "base_s": 5
+      },
+      "on_error": "continue_with_defaults"
+    },
+    {
+      "id": "sheet_append",
+      "type": "sheets.upsert_row",
+      "credential": "cred_google_main",
+      "params": {
+        "spreadsheet_id": "1KroYU1c-pgg3oA6d9SbasqmbVyjzEwfuY3UqXZHCc4A",
+        "range": "Jobs!A:G",
+        "key_column": "G",
+        "key": "{{ trigger.message.id }}",
+        "values": [
+          "{{ trigger.message.date }}",
+          "{{ trigger.message.sender }}",
+          "{{ extract.company }}",
+          "{{ extract.role }}",
+          "{{ extract.status }}",
+          "{{ trigger.message.subject }}",
+          "{{ trigger.message.id }}"
+        ]
+      },
+      "idempotency_key": "{{ run.workflow_version_id }}:{{ trigger.message.id }}:sheet_append",
+      "retry": {
+        "max": 5,
+        "backoff": "exp_jitter",
+        "base_s": 2,
+        "honor_retry_after": true
+      },
+      "on_error": "fail_run"
+    },
+    {
+      "id": "slack_ping",
+      "type": "slack.post_message",
+      "credential": "cred_slack_main",
+      "params": {
+        "channel": "#lemeau-alerts",
+        "text": "{{ extract.status }}: {{ extract.company }} ({{ extract.role }}) - {{ trigger.message.subject }}"
+      },
+      "idempotency_key": "{{ run.workflow_version_id }}:{{ trigger.message.id }}:slack_ping",
+      "retry": {
+        "max": 5,
+        "backoff": "exp_jitter",
+        "base_s": 2,
+        "honor_retry_after": true
+      },
+      "on_error": "fail_run",
+      "risk": {
+        "sends_to_third_party": false
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "t_gmail",
+      "to": "extract"
+    },
+    {
+      "from": "extract",
+      "to": "sheet_append"
+    },
+    {
+      "from": "sheet_append",
+      "to": "slack_ping",
+      "when": "{{ sheet_append.ok }}"
+    }
+  ],
+  "ui": {
+    "t_gmail": {
+      "x": 80,
+      "y": 160
+    },
+    "extract": {
+      "x": 360,
+      "y": 160
+    },
+    "sheet_append": {
+      "x": 640,
+      "y": 160
+    },
+    "slack_ping": {
+      "x": 920,
+      "y": 160
+    }
+  }
+}

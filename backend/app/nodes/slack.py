@@ -91,6 +91,11 @@ def already_posted(http: httpx.Client, token: str, channel_id: str, key: str, no
     return None
 
 
+def _plain(text_: str) -> str:
+    """Slack treats <!channel>, <@U123> and <http://x|label> as live markup. Text built from emails must stay inert."""
+    return text_.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def post_message(http: httpx.Client, token: str, params: dict[str, Any], idempotency_key: str | None,
                  now: float | None = None) -> dict:
     now = time.time() if now is None else now
@@ -101,7 +106,7 @@ def post_message(http: httpx.Client, token: str, params: dict[str, Any], idempot
     if ts:
         return {"action": "already_posted", "ts": ts, "channel": channel_id}
     body = _call(http, "POST", "chat.postMessage", token, json={
-        "channel": channel_id, "text": str(params["text"]),
+        "channel": channel_id, "text": _plain(str(params["text"])), "link_names": False,
         "metadata": {"event_type": EVENT_TYPE, "event_payload": {"key": idempotency_key}}})
     return {"action": "posted", "ts": body.get("ts"), "channel": channel_id}
 

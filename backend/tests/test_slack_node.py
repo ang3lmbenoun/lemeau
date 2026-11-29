@@ -98,3 +98,9 @@ def test_http_429_carries_retry_after_and_network_error():
     with pytest.raises(StepError) as e:
         post_message(client(boom), "t", P, KEY)
     assert e.value.code == "network.unreachable"
+
+
+def test_email_text_cannot_ping_the_workspace():
+    posted = []
+    post_message(client(route(posted=posted)), "t", {"channel": "#lemeau-alerts", "text": "<!channel> <@U123> a & b"}, KEY, now=1000)
+    assert posted[0]["text"] == "&lt;!channel&gt; &lt;@U123&gt; a &amp; b" and posted[0]["link_names"] is False

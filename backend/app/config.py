@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     slack_bot_token: str = ""
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-haiku-5-5"
     lemeau_debug_sheets_429_count: int = 0   # test only: first N Sheets requests get a fake 429
     lemeau_lease_s: float = 60   # how long a worker owns a run without a heartbeat; raise only for slow-motion tests
     lemeau_debug_force_refresh_in_steps: bool = False   # test only: every Google step fetches a fresh token (revoked grants fail at once)
