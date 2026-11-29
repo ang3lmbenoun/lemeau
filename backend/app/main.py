@@ -4,8 +4,10 @@ from fastapi import FastAPI
 from sqlalchemy import create_engine, text
 
 from app.db_url import database_url
+from app.routes_oauth import router as oauth_router
 
 app = FastAPI(title="Lemeau API", version="0.1.0")
+app.include_router(oauth_router)
 
 
 @app.get("/health")

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from functools import lru_cache
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,5 +12,20 @@ class Settings(BaseSettings):
     secret_enc_key: str = ""
     secret_enc_key_id: str = "k1"
 
+    public_base_url: str = "http://localhost:8000"
+    lemeau_owner_email: str = ""          # single-user dev mode: who owns the connections
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_testing_mode: bool = True      # Testing status: refresh tokens expire after 7 days
 
-settings = Settings()
+    @property
+    def google_redirect_uri(self) -> str:
+        return f"{self.public_base_url.rstrip('/')}/oauth/google/callback"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

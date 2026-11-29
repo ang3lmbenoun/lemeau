@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+from functools import lru_cache
+
+import httpx
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Engine
+
+from app import google_oauth as g
+from app.config import Settings, get_settings
+from app.db_url import database_url
+from app.security import Crypto
+
+router = APIRouter()
+
+
+@lru_cache
+def _engine() -> Engine:
+    return create_engine(database_url(), pool_pre_ping=True)
+
+
+def get_db() -> Engine:
+    return _engine()
+
+
+def get_http():
+    with httpx.Client(timeout=15) as client:
+        yield client
+
+
+def get_crypto(cfg: Settings = Depends(get_settings)) -> Crypto:
+    return Crypto(cfg.secret_enc_key, cfg.secret_enc_key_id)
+
+
+def _page(title: str, body: str, status: int = 200) -> HTMLResponse:
+    html = (f"<!doctype html><meta charset=utf-8><title>{title}</title>"
+            "<body style='font-family:system-ui;max-width:34rem;margin:4rem auto;line-height:1.5'>"
+            f"<h1 style='font-size:1.4rem'>{title}</h1><p>{body}</p></body>")
+    return HTMLResponse(html, status_code=status)
+
+
+@router.get("/oauth/google/start")
+def google_start(cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto)):
+    if not cfg.google_client_id or not cfg.google_client_secret:
+        return _page("Google is not set up", "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your .env file, then restart the API.", 500)
+    if not cfg.lemeau_owner_email:
+        return _page("Owner email missing", "Add LEMEAU_OWNER_EMAIL to your .env file, then restart the API.", 500)
+    return RedirectResponse(g.build_auth_url(cfg, crypto.make_state()), status_code=302)
+
+
+@router.get("/oauth/google/callback")
+def google_callback(code: str | None = Query(None), state: str | None = Query(None), error: str | None = Query(None),
+                    cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto),
+                    db: Engine = Depends(get_db), http: httpx.Client = Depends(get_http)):
+    if error:
+        return _page("Google was not connected", "You cancelled, or Google declined the request. Open /oauth/google/start to try again.", 400)
+    if not state or not crypto.verify_state(state):
+        return _page("That sign-in link expired", "Open /oauth/google/start to begin again.", 400)
+    if not code:
+        return _page("Google did not send a code", "Open /oauth/google/start to try again.", 400)
+    try:
+        tokens = g.exchange_code(http, cfg, code)
+        user_id = g.ensure_owner(db, cfg.lemeau_owner_email)
+        g.store_credential(db, crypto, cfg, user_id, tokens)
+    except g.OAuthError as exc:
+        return _page("Google was not connected", str(exc), 400)
+    label = g.email_from_id_token(tokens.get("id_token")) or "your Google account"
+    return _page("Google connected", f"Lemeau can now read mail and use sheets for {label}. You can close this tab.")
+
+
+@router.get("/credentials")
+def list_credentials(db: Engine = Depends(get_db)):
+    """Connection health only. Secrets are never returned."""
+    with db.connect() as c:
+        rows = c.execute(text(
+            "SELECT ref, provider, account_label, status, expires_at, refresh_token_issued_at, last_verified_at "
+            "FROM credentials ORDER BY ref")).mappings().all()
+    return [dict(r) for r in rows]
