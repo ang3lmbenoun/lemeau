@@ -14,3 +14,11 @@ Success test: a non-technical person finishes their first automation only by tal
 
 ## Rule
 One phase open at a time. No companion art, canvas or LangGraph code until workflow #1 passes the five Phase 1 checks.
+
+## Run it (Windows, Docker Desktop)
+1. Copy `.env.example` to `.env` and set the Postgres password and `SECRET_ENC_KEY`.
+2. `docker compose up --build`
+3. Open http://localhost:8000/health and http://localhost:8000/health/db (both should say ok).
+
+## Run the tests (no Docker needed)
+`cd backend && pip install -e ".[dev]" && pytest`
