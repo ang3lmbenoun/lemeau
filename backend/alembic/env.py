@@ -7,15 +7,14 @@ config = context.config
 target_metadata = None
 
 
-def _url() -> str:
-    url = os.environ.get("DATABASE_URL")
-    if not url:
-        raise RuntimeError("DATABASE_URL is not set")
-    return url
+def _url():
+    from app.db_url import database_url
+    return database_url()
 
 
 def run_migrations_offline() -> None:
-    context.configure(url=_url(), literal_binds=True)
+    u = _url()
+    context.configure(url=u if isinstance(u, str) else u.render_as_string(hide_password=False), literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
 

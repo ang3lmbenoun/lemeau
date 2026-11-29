@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from sqlalchemy import create_engine, text
 
-from app.config import settings
+from app.db_url import database_url
 
 app = FastAPI(title="Lemeau API", version="0.1.0")
 
@@ -15,7 +15,7 @@ def health() -> dict:
 
 @app.get("/health/db")
 def health_db() -> dict:
-    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    engine = create_engine(database_url(), pool_pre_ping=True)
     with engine.connect() as conn:
         conn.execute(text("SELECT 1"))
     return {"status": "ok", "db": "up"}
