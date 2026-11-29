@@ -4,9 +4,11 @@ Sizes: S = 1-3 focused days, M = 4-8, L = 9+. One phase open at a time.
 
 ## Phase 1: Runner (no companion, no canvas) - L
 Status 2026-11-29 (open phase):
-- Done and tested (43 tests, real Postgres): task 1 migrations (7 tables, dedupe constraints), task 4 WorkflowSpec + validator + restricted expression evaluator.
-- Written, NOT yet run (no Docker in the build sandbox): docker-compose.yml, backend/Dockerfile, celery_app. Angel runs `docker compose up` to confirm.
-- Next: task 5 run engine (state machine, retries, leases, idempotency, reaper), then task 3 nodes with fakes, then task 2 credentials, task 6 API.
+- Docker stack confirmed on Angel's machine: /health/db returns ok (Postgres, Redis, API, worker, scheduler up).
+- Done and tested against real Postgres (66 tests): task 1 migrations (0001 schema, 0002 leases/credential refs), task 4 spec + validator + expression evaluator, task 5 run engine core (ingest + dedupe, leases with fencing, crash resume, retries by error class, auth never loops, crash-loop guard, continue/skip policies, conditional edges, idempotency-key reuse).
+- Engine acceptance checks 2, 3, 4, 5 are proven with fakes (duplicate email, worker killed mid-run, forced 429, revoked Google access). They still have to be proven against the real apps.
+- Known gaps in the engine: lease heartbeat runs between steps only (a single step longer than lease_s needs a heartbeat thread); no Celery wiring yet (work_once is not called by the worker); rehearsal mode not built (Phase 3).
+- Next: real nodes (Gmail poller, Sheets upsert, Slack post with metadata dedupe) behind the same handler interface, Celery wiring + reaper schedule, Google OAuth + encrypted credentials, minimal API, structured logging config.
 Tasks
 1. Compose stack: api, worker, scheduler, postgres (pgvector), redis. Alembic migrations for users, credentials, workflows, workflow_versions, trigger_events, runs, run_steps.
 2. Credentials: Google OAuth (Gmail readonly + Sheets), Slack token, encrypted at rest, connect/callback endpoints.

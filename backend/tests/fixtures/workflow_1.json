@@ -27,7 +27,12 @@
           "role": "string",
           "status": "enum[applied, interview, rejected, offer, other]"
         },
-        "cache_key": "{{ trigger.message.id }}"
+        "cache_key": "{{ trigger.message.id }}",
+        "defaults": {
+          "company": "(unknown)",
+          "role": "(unknown)",
+          "status": "other"
+        }
       },
       "retry": {
         "max": 2,
