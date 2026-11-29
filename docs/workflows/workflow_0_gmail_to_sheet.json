@@ -21,7 +21,7 @@
       "type": "sheets.upsert_row",
       "credential": "cred_google_main",
       "params": {
-        "spreadsheet_id": "PASTE_SPREADSHEET_ID",
+        "spreadsheet_id": "1KroYU1c-pgg3oA6d9SbasqmbVyjzEwfuY3UqXZHCc4A",
         "range": "Tracker!A:D",
         "key_column": "D",
         "key": "{{ trigger.message.id }}",
