@@ -38,7 +38,7 @@ def _ctx():
     http = httpx.Client(timeout=20, transport=transport)
     crypto = Crypto(cfg.secret_enc_key, cfg.secret_enc_key_id)
     engine = RunEngine(db, build_handlers(db, crypto, cfg, http), refresh_credential=make_refresher(db, crypto, cfg, http),
-                       debug_step_delay_s=cfg.lemeau_debug_step_delay_s,
+                       lease_s=cfg.lemeau_lease_s, debug_step_delay_s=cfg.lemeau_debug_step_delay_s,
                        debug_before_step_delay_s=cfg.lemeau_debug_before_step_delay_s)
     return cfg, db, http, crypto, engine
 

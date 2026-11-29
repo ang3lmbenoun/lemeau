@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     slack_bot_token: str = ""
     lemeau_debug_sheets_429_count: int = 0   # test only: first N Sheets requests get a fake 429
+    lemeau_lease_s: float = 60   # how long a worker owns a run without a heartbeat; raise only for slow-motion tests
     lemeau_debug_force_refresh_in_steps: bool = False   # test only: every Google step fetches a fresh token (revoked grants fail at once)
     lemeau_debug_before_step_delay_s: float = 0   # test only: pause before each step runs
     lemeau_debug_step_delay_s: float = 0   # test only: seconds to pause after each step runs, before its result is saved
