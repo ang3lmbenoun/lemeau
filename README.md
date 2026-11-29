@@ -1,0 +1,16 @@
+# Lemeau
+
+An automation platform built around one custom companion. The user creates her (look, name, tone). She plans workflows, remembers the user's world, and fixes failures, in the vocabulary the user actually knows.
+
+Success test: a non-technical person finishes their first automation only by talking to the companion.
+
+## Docs
+- docs/DECISIONS.md   decisions made, with dates
+- docs/GAPS.md        what n8n / Zapier / Make get wrong, and Lemeau's five differentiators
+- docs/PLAN.md        phases, acceptance checks, what to skip
+- docs/ARCHITECTURE.md  components, schema, workflow JSON, brain graph, reliability rules
+- docs/MOCK_BRIEF.md  screens in the visual mock
+- docs/HOSTING.md     local Docker now, Render for 24/7
+
+## Rule
+One phase open at a time. No companion art, canvas or LangGraph code until workflow #1 passes the five Phase 1 checks.

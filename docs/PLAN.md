@@ -1,0 +1,63 @@
+# Lemeau build plan
+
+Sizes: S = 1-3 focused days, M = 4-8, L = 9+. One phase open at a time.
+
+## Phase 1: Runner (no companion, no canvas) - L
+Tasks
+1. Compose stack: api, worker, scheduler, postgres (pgvector), redis. Alembic migrations for users, credentials, workflows, workflow_versions, trigger_events, runs, run_steps.
+2. Credentials: Google OAuth (Gmail readonly + Sheets), Slack token, encrypted at rest, connect/callback endpoints.
+3. Nodes: gmail.new_message (history poller), schedule.cron, sheets.upsert_row, slack.post_message, ai.extract, flow.branch, postgres.query.
+4. WorkflowSpec Pydantic model, validator, restricted expression evaluator.
+5. Run engine: step state machine, retries, leases, idempotency, reaper.
+6. Minimal API: create workflow from JSON, activate, list runs, show steps.
+7. Structured logs with run_id on every line.
+Acceptance (all five must pass)
+- Workflow #1 runs on a real Gmail account: correct row, correct Slack message.
+- Same email twice: exactly 1 row, 1 Slack message.
+- kill -9 the worker mid-run: run resumes after lease expiry, no duplicates.
+- Forced 429 from Sheets: retries with backoff, passes, attempts visible in run_steps.
+- Revoke Google access: run ends needs_user with error_code=google.invalid_grant, never stuck in running.
+
+## Phase 2: Companion + Profile - M
+1. Companion builder UI (look parts, name, tone) saved to companions.
+2. Onboarding conversation (9 questions) into user_profiles, known_terms.
+3. Prompt assembler with snapshot tests.
+4. Chat endpoint with SSE streaming.
+5. Rive or layered-SVG rig with 5 states: idle, thinking, pointing, worried, celebrating.
+6. "Explain simpler / give me details" control writing back to profile.
+Acceptance
+- Bakery profile vs data-analyst profile, same question: different vocabulary, novice answer passes banned-term lint.
+- Changing tone or known_terms changes only the intended prompt blocks (snapshot test).
+- Profile survives logout/login and appears in the assembled prompt.
+
+## Phase 3: One Brain + Canvas + Rehearsal - L
+1. LangGraph graph with Postgres checkpointer and interrupt-based confirmation.
+2. Tools: propose_workflow, validate, activate_workflow, check_connection, read-only getters.
+3. RAG ingestion: node cards, templates, workflow summaries, resolved failures. Reuse CareBoard ingest/retrieve.
+4. React Flow canvas with custom glass nodes and redrawn app marks. Canvas renders the spec.
+5. Companion overlay: focus_node_id pointing, speech bubble, risk callouts from validator warnings.
+6. Rehearsal mode: runs.mode, preview() on every node, last-5-events replay, plain-words report, activation gate.
+7. Build workflows #1, #2, #3 and the bakery workflow from sentences.
+Acceptance
+- One sentence produces a valid workflow #1 spec, a plain-language preview, a rehearsal report, and after one confirmation an active workflow, with zero canvas interaction.
+- Injected bad node type is repaired in 2 tries or she asks one clarifying question.
+- Confirmation survives page refresh.
+- Same sentence from two profiles: different questions and previews, identical specs.
+- Rehearsal causes zero writes and zero sends (verified by checking the target Sheet and Slack).
+
+## Phase 4: Adaptive Help and Trust - M
+1. Error taxonomy rule table, ErrorFacts builder, explain node, novice lint with template fallback.
+2. Remediation: re-run, reconnect flow, pause dependents, queue and replay.
+3. run_history ingestion; "last time..." recall.
+4. Notification center plus email fallback.
+5. Send-approval flow and trust ladder.
+6. Observed tech-level updater and known_terms growth.
+7. Success-test protocol.
+Acceptance (gate for v1)
+- 3 real non-tech users (not developers, not Angel) each complete the bakery workflow using only the chat. Facilitator may not touch the keyboard or explain terms.
+- 3 of 3 complete, 0 canvas drags, 0 banned-term hits in shown messages, each passes the Google consent screen using the companion's pre-brief, median time under 20 minutes (starting thresholds, adjust after user 1).
+- Induced failure (revoked Google access): each user recovers through the companion's button without asking for help.
+- Any "what does X mean" about a node/webhook/JSON word is logged as a bug.
+
+## Skip in v1
+Billing, teams, roles, sharing. More than 7 node types, marketplace, n8n/Zapier import. Webhook authoring UI. Gmail Pub/Sub push. Public Google verification. Generative avatar art, voice, 3D. Drag-to-wire edge editing. Loops, sub-workflows, parallel fan-out, agent node. Cross-user learning. Version diff UI, import/export. Autonomous third-party sends.
