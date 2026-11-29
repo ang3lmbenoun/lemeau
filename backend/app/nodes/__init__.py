@@ -12,7 +12,8 @@ IMPLEMENTED_NODES = {"gmail.new_message", "sheets.upsert_row", "slack.post_messa
 
 def build_handlers(db, crypto, cfg, http):
     def sheets_upsert(ctx):
-        token = google_access_token(db, crypto, cfg, http, ctx.user_id, ctx.credential or REF)
+        token = google_access_token(db, crypto, cfg, http, ctx.user_id, ctx.credential or REF,
+                                    force_refresh=cfg.lemeau_debug_force_refresh_in_steps)
         return upsert_row(http, token, ctx.params)
 
     def slack_post(ctx):
