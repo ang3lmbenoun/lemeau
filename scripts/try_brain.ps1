@@ -21,7 +21,7 @@ try {
   Write-Host "ERROR: $($_.ErrorDetails.Message)"; exit 1
 }
 Write-Host ""
-Write-Host "Worked: $($p.ok)   Tries: $($p.tries)   Took {0:N1}s" -f $sw.Elapsed.TotalSeconds
+Write-Host ("Worked: {0}   Tries: {1}   Took {2:N1}s" -f $p.ok, $p.tries, $sw.Elapsed.TotalSeconds)
 Write-Host "Summary: $($p.plain_summary)"
 foreach ($n in $p.needs) { Write-Host "  Needs from you: $($n.question)   [$($n.path)]" }
 foreach ($pr in $p.problems) { Write-Host "  Still wrong: $pr" }

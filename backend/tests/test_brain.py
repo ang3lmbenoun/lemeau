@@ -62,7 +62,7 @@ def test_valid_first_try_returns_spec_summary_and_saves_nothing(env):
     assert r.status_code == 200 and body["ok"] is True and body["tries"] == 1
     assert body["spec"]["trigger"]["type"] == "gmail.new_message" and body["plain_summary"]
     assert "gmail.new_message" in fake.requests[0]["messages"][0]["content"]       # node catalog is in the prompt
-    assert fake.requests[0]["model"] == "gemini-3.8-flash"
+    assert fake.requests[0]["model"] == "gemini-3.5-flash-lite"
     assert c.get("/workflows", headers=h).status_code in (200, 404, 405)
 
 

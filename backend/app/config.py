@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     nvidia_model: str = "mistralai/mistral-large-4-1t-a52b"
     nvidia_chat_model: str = ""           # fast model for conversation; empty = use NVIDIA_MODEL
     gemini_api_key: str = ""              # Google AI Studio key (aistudio.google.com), free tier
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_chat_model: str = "gemini-3.5-flash-lite"   # fast model for chat; empty = use GEMINI_MODEL
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     lemeau_require_rehearsal: bool = True
