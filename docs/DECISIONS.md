@@ -61,4 +61,4 @@
 - Activation requires a passed rehearsal for the current version (`LEMEAU_REQUIRE_REHEARSAL`, default true). A new version resets the gate.
 
 ## AI provider: Gemini (Google AI Studio) added (2026-11-30)
-NVIDIA's free model list kept changing (model_not_found). `AI_PROVIDER=gemini` uses Google's OpenAI-compatible endpoint for chat and ai.extract with GEMINI_API_KEY / GEMINI_MODEL (default gemini-2.5-flash, free tier). Same code path as NVIDIA; native tool calling is expected to work. Free-tier limits apply and may use data for training, so dev only.
+NVIDIA's free model list kept changing (model_not_found). `AI_PROVIDER=gemini` uses Google's OpenAI-compatible endpoint for chat and ai.extract with GEMINI_API_KEY / GEMINI_MODEL (default gemini-3.8-flash, chat gemini-3.5-flash-lite (2.5 was shut down 2026-10-16; check ai.google.dev/gemini-api/docs/deprecations when a model_not_found appears)). Same code path as NVIDIA; native tool calling is expected to work. Free-tier limits apply and may use data for training, so dev only.

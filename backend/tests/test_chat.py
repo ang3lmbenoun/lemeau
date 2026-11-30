@@ -278,7 +278,7 @@ def test_gemini_provider_uses_google_endpoint_key_and_model(env):
     assert text_of(evs) == "hello there"
     assert seen["url"].startswith("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
     assert seen["auth"] == "Bearer AIza-test"
-    assert fake.requests[0]["model"] == "gemini-2.5-flash"
+    assert fake.requests[0]["model"] == "gemini-3.5-flash-lite"
 
 
 def test_gemini_without_key_says_which_variable_to_set(env):
