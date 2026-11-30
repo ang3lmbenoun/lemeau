@@ -117,3 +117,19 @@ def test_extract_json_handles_fences_and_chatter():
     assert brain.extract_json('Here:\n```json\n{"a": 1}\n```') == {"a": 1}
     with pytest.raises(ValueError):
         brain.extract_json("no json here")
+
+
+def test_one_quiet_retry_on_a_provider_hiccup(env, monkeypatch):
+    c, fake, h, wf1 = env
+    monkeypatch.setattr(brain, "SLEEP", lambda s: None)
+    fake.responses = [httpx.Response(503, text="overloaded"), reply(good(wf1))]
+    body = c.post("/brain/propose", json={"message": "track my job emails"}, headers=h).json()
+    assert body["ok"] is True and len(fake.requests) == 2
+
+
+def test_two_hiccups_in_a_row_become_a_plain_error(env, monkeypatch):
+    c, fake, h, wf1 = env
+    monkeypatch.setattr(brain, "SLEEP", lambda s: None)
+    fake.responses = [httpx.Response(503, text="overloaded"), httpx.Response(503, text="overloaded")]
+    r = c.post("/brain/propose", json={"message": "track my job emails"}, headers=h)
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "http.5xx"

@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,8 @@ from app.spec.registry import NODE_TYPES
 
 log = logging.getLogger(__name__)
 MAX_REPAIRS = 2
+TRANSIENT_RETRIES = 1        # one quiet retry when the provider has a short hiccup (429/5xx)
+SLEEP = time.sleep
 ASK = "<ASK:"
 EXAMPLE_PATH = Path(__file__).resolve().parent / "brain_example.json"
 
@@ -91,10 +94,20 @@ def complete(http: httpx.Client, cfg: Settings, messages: list[dict]) -> str:
         raise StepError(f"{label}.no_key", "permission", f"{key_env} is not set in .env, so I cannot build workflows.")
     body = {"model": model, "temperature": 0.2, "max_tokens": 6000, "messages": messages,
             "response_format": {"type": "json_object"}}
-    try:
-        r = http.post(f"{base.rstrip('/')}/chat/completions", headers={"Authorization": f"Bearer {key}"}, json=body, timeout=90)
-    except httpx.TransportError as exc:
-        raise StepError("network.unreachable", "transient", f"Could not reach {label}", raw={"type": type(exc).__name__}) from None
+    r = None
+    for n in range(TRANSIENT_RETRIES + 1):
+        try:
+            r = http.post(f"{base.rstrip('/')}/chat/completions", headers={"Authorization": f"Bearer {key}"}, json=body, timeout=90)
+        except httpx.TransportError as exc:
+            if n < TRANSIENT_RETRIES:
+                SLEEP(2)
+                continue
+            raise StepError("network.unreachable", "transient", f"Could not reach {label}", raw={"type": type(exc).__name__}) from None
+        if (r.status_code == 429 or r.status_code >= 500) and n < TRANSIENT_RETRIES:
+            log.warning("%s answered %s for brain, retrying once: %s", label, r.status_code, r.text[:300])
+            SLEEP(2)
+            continue
+        break
     if r.status_code >= 400:
         log.warning("%s answered %s for brain: %s", label, r.status_code, r.text[:400])
         _raise_for_openai(r, label, key_env, model_env)
