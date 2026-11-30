@@ -6,3 +6,4 @@ __pycache__/
 node_modules/
 pgdata/
 *.egg-info/
+scripts/last_proposal.json

@@ -1,0 +1,72 @@
+{
+ "schema_version": "1.0",
+ "meta": {
+  "name": "Workflow 0b: Gmail to Tracker sheet to Slack",
+  "created_by": "user",
+  "plain_summary": "When an email with subject 'Lemeau test' arrives, add one row to the Tracker sheet, then post one message to #lemeau-alerts. Neither happens twice for the same email."
+ },
+ "trigger": {
+  "id": "t_gmail",
+  "type": "gmail.new_message",
+  "credential": "cred_google_main",
+  "params": {
+   "query": "subject:\"Lemeau test\"",
+   "poll_interval_s": 60
+  },
+  "event_key": "{{ message.id }}"
+ },
+ "steps": [
+  {
+   "id": "sheet_append",
+   "type": "sheets.upsert_row",
+   "credential": "cred_google_main",
+   "params": {
+    "spreadsheet_id": "<ASK: the link to your Google Sheet>",
+    "range": "Tracker!A:D",
+    "key_column": "D",
+    "key": "{{ trigger.message.id }}",
+    "values": [
+     "{{ trigger.message.date }}",
+     "{{ trigger.message.sender }}",
+     "{{ trigger.message.subject }}",
+     "{{ trigger.message.id }}"
+    ]
+   },
+   "idempotency_key": "{{ run.workflow_version_id }}:{{ trigger.message.id }}:sheet_append",
+   "retry": {
+    "max": 5,
+    "backoff": "exp_jitter",
+    "base_s": 2,
+    "honor_retry_after": true
+   },
+   "on_error": "fail_run"
+  },
+  {
+   "id": "slack_ping",
+   "type": "slack.post_message",
+   "credential": "cred_slack_main",
+   "params": {
+    "channel": "<ASK: which Slack channel>",
+    "text": "New row in Tracker: {{ trigger.message.subject }} from {{ trigger.message.sender }}"
+   },
+   "idempotency_key": "{{ run.workflow_version_id }}:{{ trigger.message.id }}:slack_ping",
+   "retry": {
+    "max": 5,
+    "backoff": "exp_jitter",
+    "base_s": 2,
+    "honor_retry_after": true
+   },
+   "on_error": "fail_run"
+  }
+ ],
+ "edges": [
+  {
+   "from": "t_gmail",
+   "to": "sheet_append"
+  },
+  {
+   "from": "sheet_append",
+   "to": "slack_ping"
+  }
+ ]
+}
