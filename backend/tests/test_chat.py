@@ -217,3 +217,22 @@ def test_content_given_as_parts_is_joined(env):
     body = "data: " + json.dumps({"choices": [{"delta": {"content": [{"type": "text", "text": "Hello "}, {"type": "text", "text": "Dana"}]}}]}) + "\n\ndata: [DONE]\n\n"
     fake.responses = [httpx.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})]
     assert text_of(events(c.post("/chat", json={"message": "hi"}, headers=h))) == "Hello Dana"
+
+
+def test_failed_turn_does_not_break_the_next_request(env):
+    c, fake, _ = env
+    h = signup(c, level="c")
+    fake.responses = [httpx.Response(429, json={}), openai_sse("fine")]
+    c.post("/chat", json={"message": "first try"}, headers=h)        # fails: leaves a lone user message
+    evs = events(c.post("/chat", json={"message": "second try"}, headers=h))
+    assert text_of(evs) == "fine"
+    sent = fake.requests[1]["messages"][1:]
+    assert [m["role"] for m in sent] == ["user"] and "first try" in sent[0]["content"] and "second try" in sent[0]["content"]
+
+
+def test_normalize_history_alternates_and_starts_with_user():
+    from app.chat import normalize_history
+    msgs = [{"role": "assistant", "content": "old"}, {"role": "user", "content": "a"}, {"role": "user", "content": "b"},
+            {"role": "assistant", "content": "c"}, {"role": "user", "content": "d"}]
+    assert normalize_history(msgs) == [{"role": "user", "content": "a\n\nb"}, {"role": "assistant", "content": "c"},
+                                       {"role": "user", "content": "d"}]

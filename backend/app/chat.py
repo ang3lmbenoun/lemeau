@@ -115,13 +115,27 @@ def _chunks(text: str, size: int = 24) -> Iterator[str]:
         yield text[i:i + size]
 
 
+def normalize_history(messages: list[dict]) -> list[dict]:
+    """Many providers (Mistral on NVIDIA among them) reject two messages in a row from the same side, or a first message from
+    the assistant. A failed reply leaves a lone user message behind, so merge runs of the same role and drop a leading assistant."""
+    out: list[dict] = []
+    for m in messages:
+        if out and out[-1]["role"] == m["role"]:
+            out[-1] = {"role": m["role"], "content": out[-1]["content"] + "\n\n" + m["content"]}
+        else:
+            out.append({"role": m["role"], "content": m["content"]})
+    while out and out[0]["role"] != "user":
+        out.pop(0)
+    return out
+
+
 def converse(http: httpx.Client, cfg: Settings, companion: dict, profile: dict, history: list[dict], user_text: str) -> Iterator[dict]:
     """Yields events: state, token, done. Raises StepError on provider trouble.
 
     Novice users get the whole reply buffered and linted before anything is shown, so a banned word is never on screen.
     Everyone else sees tokens as they arrive."""
     system = assemble(companion, profile).text
-    messages = [*history[-MAX_HISTORY:], {"role": "user", "content": user_text}]
+    messages = normalize_history([*history[-MAX_HISTORY:], {"role": "user", "content": user_text}])
     yield {"event": "state", "data": {"state": "thinking"}}
     novice = profile["tech_level_effective"] == "novice"
     model, stream = provider_stream(http, cfg, system, messages)
