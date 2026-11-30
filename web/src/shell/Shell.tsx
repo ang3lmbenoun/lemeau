@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Bell, BookOpen, ChevronRight, CircleAlert, Clock, Cog, FileText, GitBranch, LayoutGrid, LogOut, Plug, Plus, Search, Settings as Gear, Workflow } from "lucide-react";
 import { CompanionPanel } from "../components/CompanionPanel";
 import { Logo } from "../components/Logo";
+import { portraitUrl } from "../portraits";
 import { needsAttention, useData } from "../lib/data";
 import { Build } from "../pages/Build";
 import { Automations } from "../pages/Automations";
@@ -24,6 +25,9 @@ const NAV = [
 ] as const;
 type Page = (typeof NAV)[number]["id"] | "build";
 
+const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+
 export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }: {
   email: string; companion: Companion; profile: ProfileResponse;
   onEdit: () => void; onProfile: (p: ProfileResponse) => void; onLogout: () => void;
@@ -32,10 +36,18 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
   const [wfId, setWfId] = useState<string | null>(null);
   const [outbox, setOutbox] = useState<string | null>(null);
   const [focusKey] = useState(0);
+  const [avaOpen, setAvaOpen] = useState(() => read("lemeau.ava") !== "closed");
+  const [side, setSide] = useState<"left" | "right">(() => (read("lemeau.ava.side") === "left" ? "left" : "right"));
+  const toggleAva = (open: boolean) => { setAvaOpen(open); write("lemeau.ava", open ? "open" : "closed"); };
+  const swapSide = () => { const n = side === "right" ? "left" : "right"; setSide(n); write("lemeau.ava.side", n); };
+  const ask = (t: string) => { toggleAva(true); setOutbox(t); };
   const data = useData();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); input.current?.focus(); } };
+    const k = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setAvaOpen(true); write("lemeau.ava", "open"); setTimeout(() => input.current?.focus(), 0); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") { e.preventDefault(); setAvaOpen((o) => { write("lemeau.ava", o ? "closed" : "open"); return !o; }); }
+    };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, []);
   const who = profile.profile.preferred_name ?? email.split("@")[0];
@@ -70,18 +82,18 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
           <button className="icon-btn" aria-label="Sign out" onClick={onLogout}><LogOut size={15} /></button>
         </div>
       </nav>
-      <div className="workspace">
+      <div className={`workspace ${side} ${avaOpen ? "" : "no-ava"}`}>
         <header className="topbar">
           <label className="search"><Search size={15} /><span className="sr-only">Ask {companion.name}</span>
             <input ref={input} placeholder={`Search workflows, tools, or ask ${companion.name}…`}
-              onKeyDown={(e) => { if (e.key === "Enter" && e.currentTarget.value.trim()) { setOutbox(e.currentTarget.value.trim()); e.currentTarget.value = ""; e.currentTarget.blur(); } }} /><kbd>⌘ K</kbd></label>
+              onKeyDown={(e) => { if (e.key === "Enter" && e.currentTarget.value.trim()) { ask(e.currentTarget.value.trim()); e.currentTarget.value = ""; e.currentTarget.blur(); } }} /><kbd>⌘ K</kbd></label>
           <div className="top-right">
             <button className="icon-btn bell" aria-label="Notifications" onClick={() => go("operations")}><Bell size={17} />{attention.length > 0 && <span className="n" />}</button>
             <div className="avatar-top" aria-hidden>{who.slice(0, 2).toUpperCase()}</div>
           </div>
         </header>
         <main className="main" id="main">
-          {page === "overview" && <Overview data={data} who={who} ask={setOutbox} focusKey={focusKey} go={go} open={open} />}
+          {page === "overview" && <Overview data={data} who={who} ask={ask} focusKey={focusKey} go={go} open={open} />}
           {page === "build" && <Build name={companion.name} open={open} go={go} />}
           {page === "automations" && (wfId ? <WorkflowView id={wfId} back={() => setWfId(null)} /> : <Automations data={data} open={open} />)}
           {page === "operations" && <Operations data={data} open={open} />}
@@ -91,7 +103,11 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
           {page === "settings" && <Settings email={email} onEdit={onEdit} onLogout={onLogout} />}
         </main>
         <CompanionPanel companion={companion} profile={profile} onProfile={onProfile} onEdit={onEdit} inputRef={input}
-          outbox={outbox} clearOutbox={() => setOutbox(null)} data={data} attention={attention} go={go} />
+          outbox={outbox} clearOutbox={() => setOutbox(null)} data={data} attention={attention} go={go}
+          onHide={() => toggleAva(false)} side={side} onSide={swapSide} />
+        {!avaOpen && (
+          <button className="ava-fab" onClick={() => toggleAva(true)} aria-label={`Open ${companion.name}`} title="Open (Ctrl+J)">
+            <img src={portraitUrl(companion.avatar.portrait)} alt="" /><span>Ask {companion.name}</span></button>)}
       </div>
       <span hidden><ChevronRight /><Cog /></span>
     </div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, HelpCircle, Info, MoreHorizontal, Palette, Pencil, SendHorizontal, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, HelpCircle, Info, MoreHorizontal, Palette, PanelLeft, PanelRight, Pencil, SendHorizontal, SlidersHorizontal, X } from "lucide-react";
 import { ago, type Attention, type Data } from "../lib/data";
 import { api, streamChat } from "../api";
 import { QUESTIONS, answerLabel, type Answer } from "../onboarding";
@@ -12,10 +12,11 @@ const now = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "
 let seq = 0;
 const CHIPS = ["What can you do?", "What is a trigger?", "Help me plan my first automation"];
 
-export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef, outbox, clearOutbox, data, attention, go }: {
+export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef, outbox, clearOutbox, data, attention, go, onHide, side, onSide }: {
   companion: Companion; profile: ProfileResponse; onProfile: (p: ProfileResponse) => void;
   onEdit: () => void; inputRef: React.RefObject<HTMLInputElement>;
   outbox: string | null; clearOutbox: () => void; data: Data; attention: Attention[]; go: (p: string) => void;
+  onHide: () => void; side: "left" | "right"; onSide: () => void;
 }) {
   const name = companion.name;
   const onboarding = !profile.profile.onboarded;
@@ -28,11 +29,14 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
   const [step, setStep] = useState(0);
   const [aiOk, setAiOk] = useState(true);
   const [tab, setTab] = useState<"ava" | "activity" | "insights">("ava");
-  const end = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const [pin, setPin] = useState<boolean | null>(null);
   const loaded = useRef(false);
 
   const push = useCallback((m: Omit<Msg, "id" | "at">) => setMsgs((x) => [...x, { ...m, id: ++seq, at: now() }]), []);
-  useEffect(() => { end.current?.scrollIntoView?.({ behavior: "smooth", block: "end" }); }, [msgs, step]);
+  // Scroll only the message list. scrollIntoView would also scroll the panel and push the header out of sight.
+  const expanded = pin ?? msgs.length <= 2;
+  useEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [msgs, step, tab, expanded]);
 
   // history, then the greeting or the first onboarding question
   useEffect(() => {
@@ -103,7 +107,11 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
         <div className="ctabs" role="tablist">
           {([["ava", name], ["activity", "Activity"], ["insights", "Insights"]] as const).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>))}
-          <button className="menu-btn" aria-label="Companion menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={16} /></button>
+          <div className="ctools">
+            <button aria-label={`Move ${name} to the ${side === "right" ? "left" : "right"}`} title={`Move to the ${side === "right" ? "left" : "right"}`} onClick={onSide}>{side === "right" ? <PanelLeft size={16} /> : <PanelRight size={16} />}</button>
+            <button aria-label="Companion menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={16} /></button>
+            <button aria-label={`Hide ${name}`} title="Hide (Ctrl+J)" onClick={onHide}><X size={16} /></button>
+          </div>
           {menu && (
             <div className="menu" role="menu">
               <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><Palette size={15} />Change appearance</button>
@@ -120,21 +128,22 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
         {tab === "insights" && <div className="pane"><span className="muted">Suggestions based on how your workflows run will show up here. Planned for Phase 4.</span></div>}
 
         {tab === "ava" && (<>
-          <div className="chead">
-            <CompanionAvatar avatar={companion.avatar} state={state} size={108} tall name={name} />
+          <div className={`chead ${expanded ? "" : "compact"}`}>
+            <CompanionAvatar avatar={companion.avatar} state={state} size={expanded ? 108 : 44} tall={expanded} name={name} />
             <div style={{ minWidth: 0, flex: 1 }}>
               <h2>{name}</h2>
-              <div className="role">AI Operations Partner</div>
-              <div className="health"><span className={`dotc ${aiOk ? "" : "warn"}`} />{aiOk ? `Watching ${active} workflow${active === 1 ? "" : "s"}` : "Having trouble answering"}</div>
-              <div className="stats"><div><small>Healthy</small><b>{active}</b></div><div><small>Needs review</small><b>{review}</b></div></div>
+              {expanded && <div className="role">AI Operations Partner</div>}
+              <div className="health"><span className={`dotc ${aiOk ? "" : "warn"}`} />{aiOk ? `Watching ${active} workflow${active === 1 ? "" : "s"}` : "Having trouble answering"}{!expanded && review > 0 && <span className="tag warn" style={{ marginLeft: 6 }}>{review} to review</span>}</div>
+              {expanded && <div className="stats"><div><small>Healthy</small><b>{active}</b></div><div><small>Needs review</small><b>{review}</b></div></div>}
             </div>
+            <button className="icon-btn chev" aria-label={expanded ? "Show a smaller header" : "Show the full profile"} aria-expanded={expanded} onClick={() => setPin(!expanded)}>{expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button>
           </div>
-          {top && (
+          {expanded && top && (
             <div className="alert"><span className="ico warn"><AlertTriangle size={15} /></span>
               <div><b>{top.title}</b><small>{top.detail}</small></div><button className="btn sm" onClick={() => go(top.target)}>Look</button></div>)}
 
           <div className="chat">
-          <div className="messages" role="log" aria-live="polite">
+          <div className="messages" role="log" aria-live="polite" ref={log}>
             <span className="day">Today</span>
             {help && <div className="panel" style={{ fontSize: 12.5 }}><b>What {name} can do today</b><br />Answer questions, explain automation words in your language, and remember how you like things explained. Building workflows from a sentence comes in Phase 3.</div>}
             {msgs.map((m) => (
@@ -148,7 +157,6 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
                 </div>
               </div>))}
             {q && !busy && <QuestionBox key={q.id} question={q} who={profile.profile.preferred_name ?? "there"} onAnswer={answer} onSkipAll={finishOnboarding} />}
-            <div ref={end} />
           </div>
 
           {showChips && <div className="chips">{CHIPS.map((c) => <button key={c} className="chip" onClick={() => send(c)}>{c}</button>)}</div>}

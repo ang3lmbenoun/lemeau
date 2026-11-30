@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, FlaskConical, MessageCircleHeart, Route } from "lucide-react";
 import { api, ApiError } from "../api";
 import { Logo } from "../components/Logo";
 
@@ -23,7 +23,8 @@ export function Auth({ onDone }: { onDone: () => void }) {
   }
   const login = mode === "login";
   return (
-    <div className="auth-bg">
+    <div className="auth-split">
+      <section className="auth-art" aria-label="About Lemeau">
       <div className="blob b1" aria-hidden /><div className="blob b2" aria-hidden /><div className="blob b3" aria-hidden />
       <svg className="lines" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden>
         <defs><linearGradient id="strokeG" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#C4BAF7" /><stop offset="1" stopColor="#7C6CF5" /></linearGradient></defs>
@@ -53,9 +54,21 @@ export function Auth({ onDone }: { onDone: () => void }) {
         <circle r="3.5" fill="#fff" stroke="#8F84EE" strokeWidth="2"><animateMotion dur="7s" begin="2s" repeatCount="indefinite"><mpath href="#pe" /></animateMotion></circle>
         <circle r="3.5" fill="#fff" stroke="#8F84EE" strokeWidth="2"><animateMotion dur="7s" begin="5s" repeatCount="indefinite"><mpath href="#pf" /></animateMotion></circle>
       </svg>
+        <div className="art-copy">
+          <Logo animated />
+          <h2 className="art-h">A calmer way to run a more ambitious business.</h2>
+          <ul className="art-points">
+            <li><span><FlaskConical size={16} /></span><div><b>Rehearse before it goes live</b><small>See what a workflow would do. Nothing is sent.</small></div></li>
+            <li><span><MessageCircleHeart size={16} /></span><div><b>Explained in your words</b><small>Your companion adjusts to how you like things explained.</small></div></li>
+            <li><span><Route size={16} /></span><div><b>One place for every automation</b><small>Describe it in a sentence and check the steps.</small></div></li>
+          </ul>
+        </div>
+        <div className="art-foot">Lemeau · 2026</div>
+      </section>
+      <div className="auth-form">
       <form className="auth-card" onSubmit={submit}>
-        <div className="center"><Logo animated />
-          <h1 className="display" style={{ fontFamily: "var(--font-ui)" }}>{login ? "Welcome back" : "Create your workspace"}</h1>
+        <div className="auth-head"><span className="m-logo"><Logo small /></span>
+          <h1>{login ? "Welcome back" : "Create your workspace"}</h1>
           <div className="sub">{login ? "Sign in to your workspace" : "Everything stays on this computer"}</div></div>
         <div className="seg" role="tablist" aria-label="Sign in or create an account">
           <button type="button" role="tab" aria-selected={login} onClick={() => { setMode("login"); setError(""); }}>Sign in</button>
@@ -71,6 +84,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary" disabled={busy}>{busy ? "One moment…" : <>{login ? "Continue" : "Create account"} <ArrowRight size={15} /></>}</button>
       </form>
+      </div>
     </div>
   );
 }
