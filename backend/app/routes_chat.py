@@ -72,12 +72,12 @@ def _save(db: Engine, user_id: UUID, thread: str, role: str, content: str, paylo
 def chat(body: ChatIn, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db),
          cfg: Settings = Depends(get_settings), client_factory: Callable = Depends(get_chat_client)):
     with db.connect() as c:
-        row = c.execute(text("SELECT name, tone, tone_notes FROM companions WHERE user_id=:u"), {"u": user_id}).first()
+        row = c.execute(text("SELECT name, tone, emoji, generation, tone_notes FROM companions WHERE user_id=:u"), {"u": user_id}).first()
     if row is None:
         raise HTTPException(409, {"code": "companion.missing", "message": "Create your companion first."})
     if over_limit(user_id):
         raise HTTPException(429, {"code": "chat.slow_down", "message": "That is a lot of messages. Give it a minute."})
-    companion = {"name": row.name, "tone": row.tone, "tone_notes": row.tone_notes}
+    companion = {"name": row.name, "tone": row.tone, "emoji": row.emoji, "generation": row.generation, "tone_notes": row.tone_notes}
     profile = load_profile(db, user_id)
     history = _history(db, user_id, body.thread_id, MAX_HISTORY)
     _save(db, user_id, body.thread_id, "user", body.message)

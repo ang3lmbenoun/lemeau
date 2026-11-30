@@ -89,7 +89,9 @@ class Avatar(BaseModel):
 class CompanionIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=24)
-    tone: Literal["coach", "direct", "teacher"]
+    tone: Literal["plain", "bestie", "funny", "teacher", "direct"] = "plain"
+    emoji: Literal["none", "rare", "subtle", "lots"] = "none"
+    generation: Literal["plain", "genz", "millennial", "genx"] = "plain"
     tone_notes: str | None = Field(None, max_length=300)
     avatar: Avatar
 

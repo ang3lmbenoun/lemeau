@@ -1,10 +1,12 @@
-export type Tone = "coach" | "direct" | "teacher";
+export type Tone = "plain" | "bestie" | "funny" | "teacher" | "direct";
+export type Emoji = "none" | "rare" | "subtle" | "lots";
+export type Generation = "plain" | "genz" | "millennial" | "genx";
 export type CompanionState = "idle" | "thinking" | "pointing" | "worried" | "celebrating";
 export type SendPolicy = "ask_always" | "ask_first_time" | "never_ask";
 export type ExplainDepth = "short" | "steps" | "full";
 
 export interface Avatar { portrait: string; accent?: string }
-export interface Companion { id?: string; name: string; tone: Tone; tone_notes: string | null; avatar: Avatar }
+export interface Companion { id?: string; name: string; tone: Tone; emoji: Emoji; generation: Generation; tone_notes: string | null; avatar: Avatar }
 export interface Profile {
   preferred_name: string | null; work_summary: string | null; domain: string | null;
   pain_points: string[]; tools: string[]; first_goal: string | null;

@@ -55,7 +55,7 @@ def env(migrated):
 def signup(c, email="dana@bakery.io", level="a", terms=None):
     r = c.post("/auth/register", json={"email": email, "password": PW})
     h = {"Authorization": f"Bearer {r.json()['token']}"}
-    c.put("/companion", headers=h, json={"name": "Ava", "tone": "coach", "avatar": {"portrait": "ava_01"}})
+    c.put("/companion", headers=h, json={"name": "Ava", "tone": "bestie", "avatar": {"portrait": "ava_01"}})
     c.patch("/profile", headers=h, json={"preferred_name": "Dana", "scenario_answer": level, "known_terms": terms or ["spreadsheet"]})
     return h
 

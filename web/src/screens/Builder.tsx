@@ -2,10 +2,10 @@ import { useState } from "react";
 import { api, ApiError } from "../api";
 import { CompanionAvatar } from "../components/CompanionAvatar";
 import { ACCENTS, PORTRAITS, defaultName, portraitUrl } from "../portraits";
-import { TONES } from "../tones";
-import type { Companion, Tone } from "../types";
+import { EMOJIS, GENERATIONS, TONES, sample } from "../tones";
+import type { Companion, Emoji, Generation, Tone } from "../types";
 
-const DEFAULT: Companion = { name: "Ava", tone: "coach", tone_notes: null, avatar: { portrait: "ava_01", accent: ACCENTS[0] } };
+const DEFAULT: Companion = { name: "Ava", tone: "plain", emoji: "none", generation: "plain", tone_notes: null, avatar: { portrait: "ava_01", accent: ACCENTS[0] } };
 
 export function Builder({ initial, onSaved, onCancel }: { initial?: Companion | null; onSaved: (c: Companion) => void; onCancel?: () => void }) {
   const [c, setC] = useState<Companion>(initial ?? DEFAULT);
@@ -49,13 +49,23 @@ export function Builder({ initial, onSaved, onCancel }: { initial?: Companion | 
           <div className="field"><label htmlFor="cname">Name</label>
             <input id="cname" maxLength={24} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} />
             <span className="hint">Up to 24 characters.</span></div>
-          <div className="field"><label id="voice">Voice</label>
-            <div role="radiogroup" aria-labelledby="voice">
+          <div className="field"><label id="voice">Personality</label>
+            <div className="tone-grid" role="radiogroup" aria-labelledby="voice">
               {TONES.map((t) => (
                 <button key={t.id} type="button" role="radio" aria-checked={c.tone === t.id} className="tone-card" onClick={() => setC({ ...c, tone: t.id as Tone })}>
-                  <b>{t.label}</b><div className="muted">“{t.sample}”</div>
+                  <b>{t.label}</b><div className="muted">{t.hint}</div>
                 </button>))}
             </div></div>
+          <div className="field"><label id="gen">Generation</label>
+            <div className="pills" role="radiogroup" aria-labelledby="gen">
+              {GENERATIONS.map((g) => <button key={g.id} type="button" role="radio" aria-checked={c.generation === g.id} onClick={() => setC({ ...c, generation: g.id as Generation })}>{g.label}</button>)}
+            </div>
+            <span className="hint">Changes the slang and how casual the wording is.</span></div>
+          <div className="field"><label id="emo">Emojis</label>
+            <div className="pills" role="radiogroup" aria-labelledby="emo">
+              {EMOJIS.map((m) => <button key={m.id} type="button" role="radio" aria-checked={c.emoji === m.id} onClick={() => setC({ ...c, emoji: m.id as Emoji })}>{m.label}</button>)}
+            </div></div>
+          <div className="voice-sample" aria-live="polite"><small>Sample greeting</small>{sample(name, c.tone, c.generation, c.emoji)}</div>
           <div className="field"><label htmlFor="notes">Style notes (optional)</label>
             <textarea id="notes" rows={2} maxLength={300} placeholder="For example: never use exclamation marks"
               value={c.tone_notes ?? ""} onChange={(e) => setC({ ...c, tone_notes: e.target.value })} />

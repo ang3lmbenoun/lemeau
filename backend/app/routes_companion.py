@@ -61,13 +61,13 @@ def patch_profile(body: ProfileUpdate, user_id: UUID = Depends(current_user), db
 
 
 def _companion_row(row) -> dict:
-    return {"id": str(row.id), "name": row.name, "tone": row.tone, "tone_notes": row.tone_notes, "avatar": row.avatar}
+    return {"id": str(row.id), "name": row.name, "tone": row.tone, "emoji": row.emoji, "generation": row.generation, "tone_notes": row.tone_notes, "avatar": row.avatar}
 
 
 @router.get("/companion")
 def get_companion(user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
     with db.connect() as c:
-        row = c.execute(text("SELECT id, name, tone, tone_notes, avatar FROM companions WHERE user_id=:u"), {"u": user_id}).first()
+        row = c.execute(text("SELECT id, name, tone, emoji, generation, tone_notes, avatar FROM companions WHERE user_id=:u"), {"u": user_id}).first()
     if row is None:
         raise HTTPException(404, {"code": "companion.not_found", "message": "You have not created your companion yet."})
     return _companion_row(row)
@@ -77,9 +77,9 @@ def get_companion(user_id: UUID = Depends(current_user), db: Engine = Depends(ge
 def put_companion(body: CompanionIn, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
     with db.begin() as c:
         row = c.execute(text(
-            "INSERT INTO companions(user_id, name, tone, tone_notes, avatar) VALUES (:u, :n, :t, :tn, CAST(:a AS jsonb)) "
-            "ON CONFLICT (user_id) DO UPDATE SET name=EXCLUDED.name, tone=EXCLUDED.tone, tone_notes=EXCLUDED.tone_notes, "
-            "avatar=EXCLUDED.avatar, updated_at=now() RETURNING id, name, tone, tone_notes, avatar"),
-            {"u": user_id, "n": body.name, "t": body.tone, "tn": body.tone_notes,
+            "INSERT INTO companions(user_id, name, tone, emoji, generation, tone_notes, avatar) VALUES (:u, :n, :t, :em, :ge, :tn, CAST(:a AS jsonb)) "
+            "ON CONFLICT (user_id) DO UPDATE SET name=EXCLUDED.name, tone=EXCLUDED.tone, emoji=EXCLUDED.emoji, generation=EXCLUDED.generation, tone_notes=EXCLUDED.tone_notes, "
+            "avatar=EXCLUDED.avatar, updated_at=now() RETURNING id, name, tone, emoji, generation, tone_notes, avatar"),
+            {"u": user_id, "n": body.name, "t": body.tone, "em": body.emoji, "ge": body.generation, "tn": body.tone_notes,
              "a": json.dumps(body.avatar.model_dump(exclude_none=True))}).first()
     return _companion_row(row)

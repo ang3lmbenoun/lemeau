@@ -126,7 +126,7 @@ def test_companion_create_update_and_validation(client):
     c, _ = client
     h = bearer(register(c))
     assert c.get("/companion", headers=h).status_code == 404
-    body = {"name": "  Ava ", "tone": "coach", "tone_notes": "never use exclamation marks", "avatar": {"portrait": "ava_01", "accent": "#7c5cff"}}
+    body = {"name": "  Ava ", "tone": "bestie", "tone_notes": "never use exclamation marks", "avatar": {"portrait": "ava_01", "accent": "#7c5cff"}}
     r = c.put("/companion", headers=h, json=body).json()
     assert r["name"] == "Ava" and r["avatar"] == {"portrait": "ava_01", "accent": "#7c5cff"}
     c.put("/companion", headers=h, json={**body, "name": "Mira", "tone": "direct"})
@@ -143,7 +143,7 @@ def test_users_cannot_see_each_other(client):
     a = bearer(register(c, email="a@x.io"))
     b = bearer(register(c, email="b@x.io"))
     c.patch("/profile", headers=a, json={"preferred_name": "Alice"})
-    c.put("/companion", headers=a, json={"name": "Ava", "tone": "coach", "avatar": {"portrait": "ava_01"}})
+    c.put("/companion", headers=a, json={"name": "Ava", "tone": "bestie", "avatar": {"portrait": "ava_01"}})
     assert c.get("/profile", headers=b).json()["profile"]["preferred_name"] is None
     assert c.get("/companion", headers=b).status_code == 404
 

@@ -6,7 +6,7 @@ from app.prompt import BLOCK_ORDER, assemble, lint_novice, retry_note
 
 SNAP = pathlib.Path(__file__).parent / "snapshots"
 
-COMPANION = {"name": "Ava", "tone": "coach", "tone_notes": "never use exclamation marks", "avatar": {"portrait": "ava_01"}}
+COMPANION = {"name": "Ava", "tone": "bestie", "tone_notes": "never use exclamation marks", "avatar": {"portrait": "ava_01"}}
 
 
 def profile(level="novice", terms=("spreadsheet",), **over):
@@ -37,6 +37,12 @@ def test_data_analyst_snapshot():
     prof = profile("technical", ("spreadsheet", "api", "json", "sql"), preferred_name="Sam",
                    work_summary="I am a data analyst", tools=["postgres", "slack"], send_policy="ask_first_time", explain_depth="full")
     check_snapshot("analyst_technical", assemble({**COMPANION, "name": "Mira", "tone": "direct"}, prof).text)
+
+
+def test_emoji_and_generation_change_only_persona():
+    base = assemble(COMPANION, profile())
+    assert changed(base, assemble({**COMPANION, "emoji": "lots"}, profile())) == {"PERSONA"}
+    assert changed(base, assemble({**COMPANION, "generation": "genz"}, profile())) == {"PERSONA"}
 
 
 def test_tone_changes_only_persona():
