@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import "@fontsource-variable/dancing-script";
 import { api, ApiError } from "../api";
 import { Logo } from "../components/Logo";
 
@@ -18,22 +17,12 @@ function Backdrop() {
           <linearGradient id="lgw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#E4DDF6" stopOpacity=".7" /><stop offset="1" stopColor="#C9BFF3" stopOpacity=".55" /></linearGradient>
           <linearGradient id="lgl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#B7AEF5" /><stop offset="1" stopColor="#7C6CF5" /></linearGradient>
         </defs>
-        <path className="wave w1" d="M-40 520 C 150 470, 300 600, 470 700 L 470 900 L -40 900 Z" fill="url(#lgw)" />
-        <path className="wave w2" d="M1440 560 C 1300 520, 1180 640, 1090 900 L1440 900 Z" fill="url(#lgw)" />
+        <path className="wave w1" d="M-40 640 C 120 600, 250 700, 380 780 L 380 900 L -40 900 Z" fill="url(#lgw)" />
+        <path className="wave w2" d="M1440 660 C 1330 640, 1250 730, 1190 900 L1440 900 Z" fill="url(#lgw)" />
         <path d="M-20 160 C 200 180, 330 300, 520 470" className="curve" stroke="url(#lgl)" />
         <path d="M1000 -20 C 1100 120, 1180 220, 1180 420 S 1120 700, 1090 900" className="curve slow" stroke="url(#lgl)" />
-        <path d="M322 0 L322 740" className="guide" />
         <path id="lgr1" d="M-20 160 C 200 180, 330 300, 520 470" fill="none" />
-        <path id="lgr2" d="M1000 -20 C 1100 120, 1180 220, 1180 420 S 1120 700, 1090 900" fill="none" />
         <circle r="5" className="dot"><animateMotion dur="11s" repeatCount="indefinite"><mpath href="#lgr1" /></animateMotion></circle>
-        <circle r="4" className="dot"><animateMotion dur="14s" begin="-5s" repeatCount="indefinite"><mpath href="#lgr2" /></animateMotion></circle>
-        <circle className="node" cx="322" cy="332" r="7" /><circle className="node d2" cx="322" cy="612" r="4.5" />
-        <circle className="node d3" cx="1180" cy="420" r="5" /><circle className="node d2" cx="1298" cy="226" r="4" />
-        <circle className="node d3" cx="1090" cy="838" r="5" />
-        <text className="hand" x="344" y="320">trigger</text>
-        <text className="hand" x="1200" y="414">automate</text>
-        <text className="hand" x="344" y="606">process</text>
-        <text className="hand" x="1110" y="846">go live</text>
       </svg>
     </div>
   );
@@ -64,11 +53,8 @@ export function Auth({ onDone }: { onDone: () => void }) {
   return (
     <div className="lg-page">
       <Backdrop />
-      <div className="lg-corner tl"><b>LEMEAU</b><br />CALM AUTOMATION</div>
-      <div className="lg-corner tr">REHEARSE<br />THEN GO LIVE</div>
-      <div className="lg-corner bl">NEVER FAILS<br />SILENTLY</div>
       <form className="lg-card" onSubmit={submit}>
-        <div className="lg-logo"><Logo animated /></div>
+        <div className="lg-logo"><Logo small animated /></div>
         <h1>{login ? "Welcome back" : "Create your workspace"}</h1>
         <div className="lg-sub">{login ? "Sign in to your workspace" : "Everything stays on this computer"}</div>
         <div className="field"><label htmlFor="email">Email</label>
