@@ -110,3 +110,33 @@ describe("Rehearsal", () => {
     expect(screen.queryByText("Turn it on")).toBeNull();
   });
 });
+
+describe("Build: refresh, connections, pointing", () => {
+  it("brings back the proposal that was open before a refresh, with the answers so far", async () => {
+    vi.spyOn(api, "templates").mockResolvedValue({ templates: [] });
+    vi.spyOn(api, "getDraft").mockResolvedValue({ draft: { message: "track my job emails", proposal: { ok: true, tries: 1, plain_summary: "x", spec, needs, problems: [], issues: [] }, answers: { "steps[2].params.channel": "jobs" } } });
+    render(<Build name="Ava" open={() => {}} go={() => {}} />);
+    await screen.findByText("Ava needs 3 answers");
+    expect((screen.getByLabelText("Describe the workflow") as HTMLTextAreaElement).value).toBe("track my job emails");
+    expect((screen.getByLabelText(/Which Slack channel/) as HTMLInputElement).value).toBe("jobs");
+  });
+
+  it("says which app to connect first and links to Connections; shows risk notes and points at the first open step", async () => {
+    vi.spyOn(api, "templates").mockResolvedValue({ templates: [] });
+    vi.spyOn(api, "getDraft").mockResolvedValue({ draft: null });
+    const issues = [
+      { code: "credential.missing", path: "steps[1]", message: "needs a google connection", severity: "error" },
+      { code: "credential.expiring", path: "steps[0].credential", message: "the connection expires soon", severity: "warning" },
+    ];
+    vi.spyOn(api, "propose").mockResolvedValue({ ok: true, tries: 1, plain_summary: "x", spec, needs, problems: [], issues });
+    const go = vi.fn();
+    render(<Build name="Ava" portrait="ava_01" open={() => {}} go={go} />);
+    fireEvent.change(screen.getByLabelText("Describe the workflow"), { target: { value: "track my job emails" } });
+    fireEvent.click(screen.getByText("Build"));
+    await screen.findByText(/Connect Google first/);
+    fireEvent.click(screen.getByText("Open Connections"));
+    expect(go).toHaveBeenCalledWith("connections");
+    expect(screen.getByText("The connection expires soon")).toBeTruthy();
+    expect(screen.getByText(/needs a detail here: which words show up/)).toBeTruthy();
+  });
+});

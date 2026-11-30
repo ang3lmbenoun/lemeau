@@ -1,0 +1,44 @@
+"""Starter requests and a tiny retriever. Each template is a sentence the brain can turn into a workflow, plus a hint about the shape.
+
+retrieve() is plain keyword overlap on purpose: with four templates a vector index adds a moving part and no accuracy.
+The matches go into the brain prompt as shape hints; they never replace what the person asked for."""
+from __future__ import annotations
+
+import re
+
+TEMPLATES = [
+    {"id": "job-tracker", "title": "Job tracker",
+     "sentence": "When a job email arrives, pull out the company, role and status, add it to my Job Tracker sheet, and tell me in Slack.",
+     "keywords": {"job", "jobs", "application", "applications", "interview", "recruiter", "tracker", "role"},
+     "hint": "gmail.new_message -> ai.extract (company, role, status) -> sheets.upsert_row -> slack.post_message"},
+    {"id": "invoices", "title": "Invoice log",
+     "sentence": "When an email about an invoice arrives, pull out the vendor, amount and due date, and add it to my Invoices sheet.",
+     "keywords": {"invoice", "invoices", "bill", "bills", "vendor", "receipt", "receipts", "amount", "due"},
+     "hint": "gmail.new_message -> ai.extract (vendor, amount, due_date) -> sheets.upsert_row"},
+    {"id": "urgent-alert", "title": "Urgent email alert",
+     "sentence": "When an urgent email arrives, tell me in Slack who sent it and what the subject is.",
+     "keywords": {"urgent", "alert", "important", "notify", "boss", "asap", "slack"},
+     "hint": "gmail.new_message -> slack.post_message (no AI step needed)"},
+    {"id": "bakery-orders", "title": "Bakery orders",
+     "sentence": "When a new order email arrives, pull out the customer, the items and the pickup date, add it to my Orders sheet, and post it in my Slack orders channel.",
+     "keywords": {"order", "orders", "bakery", "customer", "pickup", "cake", "cakes", "items", "shop"},
+     "hint": "gmail.new_message -> ai.extract (customer, items, pickup_date) -> sheets.upsert_row -> slack.post_message"},
+]
+
+
+def _words(s: str) -> set[str]:
+    return set(re.findall(r"[a-z]+", s.lower()))
+
+
+def retrieve(request: str, k: int = 2) -> list[dict]:
+    w = _words(request)
+    scored = sorted(((len(w & t["keywords"]), t) for t in TEMPLATES), key=lambda x: -x[0])
+    return [t for n, t in scored[:k] if n > 0]
+
+
+def hints(request: str) -> str:
+    found = retrieve(request)
+    if not found:
+        return ""
+    lines = [f'- "{t["sentence"]}" became: {t["hint"]}' for t in found]
+    return "\n\nSIMILAR REQUESTS (shape hints only; build what the person actually asked for):\n" + "\n".join(lines)

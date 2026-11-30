@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
 from typing import Callable
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app import brain
@@ -14,6 +16,7 @@ from app.engine.errors import StepError
 from app.routes_chat import get_chat_client, over_limit
 from app.routes_oauth import get_db
 from app.routes_workflows import _credentials, _issues, _owner
+from app.templates import TEMPLATES
 
 router = APIRouter(prefix="/brain")
 
@@ -38,3 +41,41 @@ def propose(body: ProposeIn, user_id: UUID = Depends(current_user), db: Engine =
         status = 503 if err.klass == "transient" else 400
         raise HTTPException(status, {"code": err.code, "message": err.message})
     return result
+
+
+class DraftIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: str = Field(min_length=1, max_length=2000)
+    proposal: dict
+    answers: dict[str, str] = Field(default_factory=dict, max_length=40)
+
+
+@router.put("/draft")
+def save_draft(body: DraftIn, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
+    """Keeps the proposal the person is looking at, with the answers so far, so a refresh or another device picks it up."""
+    with db.begin() as c:
+        c.execute(text(
+            "INSERT INTO brain_drafts(user_id, message, proposal, answers) VALUES (:u, :m, CAST(:p AS jsonb), CAST(:a AS jsonb)) "
+            "ON CONFLICT (user_id) DO UPDATE SET message=:m, proposal=CAST(:p AS jsonb), answers=CAST(:a AS jsonb), updated_at=now()"),
+            {"u": user_id, "m": body.message, "p": json.dumps(body.proposal), "a": json.dumps(body.answers)})
+    return {"ok": True}
+
+
+@router.get("/draft")
+def get_draft(user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
+    with db.connect() as c:
+        row = c.execute(text("SELECT message, proposal, answers FROM brain_drafts WHERE user_id=:u"), {"u": user_id}).first()
+    return {"draft": None if row is None else {"message": row.message, "proposal": row.proposal, "answers": row.answers}}
+
+
+@router.delete("/draft")
+def clear_draft(user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
+    with db.begin() as c:
+        c.execute(text("DELETE FROM brain_drafts WHERE user_id=:u"), {"u": user_id})
+    return {"ok": True}
+
+
+@router.get("/templates")
+def templates():
+    """Starter sentences. Each one is a real request the brain can turn into a workflow."""
+    return {"templates": [{"id": t["id"], "title": t["title"], "sentence": t["sentence"]} for t in TEMPLATES]}

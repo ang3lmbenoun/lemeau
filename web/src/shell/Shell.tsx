@@ -94,7 +94,7 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
         </header>
         <main className="main" id="main">
           {page === "overview" && <Overview data={data} who={who} ask={ask} focusKey={focusKey} go={go} open={open} />}
-          {page === "build" && <Build name={companion.name} open={open} go={go} />}
+          {page === "build" && <Build name={companion.name} portrait={companion.avatar.portrait} open={open} go={go} />}
           {page === "automations" && (wfId ? <WorkflowView id={wfId} back={() => setWfId(null)} /> : <Automations data={data} open={open} />)}
           {page === "operations" && <Operations data={data} open={open} />}
           {page === "connections" && <Connections data={data} />}

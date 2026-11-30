@@ -19,6 +19,7 @@ from app.nodes import IMPLEMENTED_NODES
 from app.nodes.ai import _raise_for_openai
 from app.spec import WorkflowSpec
 from app.spec.registry import NODE_TYPES
+from app.templates import hints
 
 log = logging.getLogger(__name__)
 MAX_REPAIRS = 2
@@ -65,12 +66,12 @@ def target(cfg: Settings) -> tuple[str, str, str, str, str, str]:
                     "Building workflows from a sentence needs AI_PROVIDER=gemini or nvidia for now.")
 
 
-def system_prompt(credentials: dict) -> str:
+def system_prompt(credentials: dict, request: str = "") -> str:
     nodes = "\n".join(f"- {t} ({NODE_TYPES[t].kind}) [{', '.join(sorted(NODE_TYPES[t].required_params))}]"
                       for t in sorted(IMPLEMENTED_NODES) if t in NODE_TYPES)
     creds = ", ".join(f"{ref} ({c['provider']})" for ref, c in credentials.items()) or "none connected yet; leave credential as null"
     example = EXAMPLE_PATH.read_text() if EXAMPLE_PATH.exists() else "{}"
-    return SYSTEM.replace("{nodes}", nodes).replace("{credentials}", creds).replace("{example}", example)
+    return SYSTEM.replace("{nodes}", nodes).replace("{credentials}", creds).replace("{example}", example) + hints(request)
 
 
 def extract_json(text_: str) -> dict:
@@ -138,7 +139,7 @@ def _problems(issues: list[dict]) -> str:
 
 def propose(http: httpx.Client, cfg: Settings, request: str, credentials: dict, issues_for) -> dict:
     """issues_for(spec) -> list of issue dicts. Returns {ok, spec, plain_summary, issues, needs, tries, problems}."""
-    messages = [{"role": "system", "content": system_prompt(credentials)}, {"role": "user", "content": request}]
+    messages = [{"role": "system", "content": system_prompt(credentials, request)}, {"role": "user", "content": request}]
     last: dict = {"ok": False, "spec": None, "plain_summary": "", "issues": [], "needs": [], "tries": 0, "problems": []}
     for attempt in range(MAX_REPAIRS + 1):
         raw = complete(http, cfg, messages)

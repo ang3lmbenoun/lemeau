@@ -65,3 +65,9 @@ NVIDIA's free model list kept changing (model_not_found). `AI_PROVIDER=gemini` u
 
 ## Phase 3 slice 2: the brain (2026-11-30)
 `POST /brain/propose {message}` (login required, rate limited): the model returns a WorkflowSpec as JSON (response_format json_object, no tool calling), Lemeau parses and validates it with the normal validator, and sends exact problems back for up to 2 repairs. Unknown details come back as `<ASK: ...>` and are listed in `needs`. Credential-missing/unhealthy errors are not repaired by the model (the user must connect). Nothing is saved: the app shows the proposal, the user confirms, then POST /workflows creates it. Needs AI_PROVIDER gemini or nvidia (Anthropic path not wired for this yet).
+
+## Phase 3 scope decisions (2026-11-30)
+- No LangGraph / Postgres checkpointer. The only thing it was for is "confirmation survives refresh", and a brain_drafts row does that with one table and no new dependency. Revisit if the companion gets multi-step tool use in chat.
+- No vector RAG. With four starter templates and a handful of node cards, keyword overlap picks the right shape hint and cannot drift. Revisit when templates pass ~30.
+- No React Flow canvas. v1 skips drag-to-wire editing, so a card row that renders the spec, points at the open step and shows risks does the job without a graph library.
+- Workflows #2 and #3 were not defined in the docs; I picked "invoice log" and "urgent email alert" as stand-ins using only built node types. Replace the sentences in backend/app/templates.py if you meant others.

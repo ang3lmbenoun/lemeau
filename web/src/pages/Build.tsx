@@ -1,14 +1,26 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Sparkles, TriangleAlert } from "lucide-react";
 import { ApiError, api } from "../api";
-import { FlowGraph } from "../components/FlowGraph";
+import { portraitUrl } from "../portraits";
+import { FlowGraph, type Guide } from "../components/FlowGraph";
 import { Rehearsal } from "../components/Rehearsal";
 import { applyAnswers } from "../lib/spec";
-import type { Proposal } from "../types";
+import { describeNode } from "../lib/describe";
+import type { Proposal, SpecNode } from "../types";
 
 const EXAMPLES = ["When a job email arrives, pull out the company, role and status, add it to my Job Tracker sheet, and tell me in Slack."];
 
-export function Build({ name, open, go }: { name: string; open: (id: string) => void; go: (p: string) => void }) {
+const MISSING = new Set(["credential.missing", "credential.unknown", "credential.unhealthy"]);
+const PROVIDER: Record<string, string> = { "gmail.new_message": "Google", "sheets.upsert_row": "Google", "slack.post_message": "Slack" };
+
+/** The node a validator path points at: an id, "trigger", or "steps[i]". */
+function nodeOf(path: string, nodes: SpecNode[]): SpecNode | undefined {
+  const base = path.split(".")[0];
+  const m = /^steps\[(\d+)\]/.exec(base);
+  return nodes.find((n) => n.id === base) ?? (base === "trigger" ? nodes[0] : m ? nodes[Number(m[1]) + 1] : undefined);
+}
+
+export function Build({ name, portrait, open, go }: { name: string; portrait?: string; open: (id: string) => void; go: (p: string) => void }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -17,9 +29,45 @@ export function Build({ name, open, go }: { name: string; open: (id: string) => 
   const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  const [starters, setStarters] = useState<{ id: string; title: string; sentence: string }[]>(EXAMPLES.map((x, i) => ({ id: String(i), title: "Job tracker", sentence: x })));
+  const restored = useRef(false);
+
+  // Starter sentences, and the proposal that was open before a refresh.
+  useEffect(() => {
+    api.templates().then((r) => r.templates.length && setStarters(r.templates)).catch(() => {});
+    api.getDraft().then((r) => {
+      restored.current = true;
+      if (r.draft) { setMsg(r.draft.message); setP(r.draft.proposal); setAnswers(r.draft.answers ?? {}); }
+    }).catch(() => { restored.current = true; });
+  }, []);
+  useEffect(() => {
+    if (!restored.current || !p?.ok || saved) return;
+    const t = setTimeout(() => { api.putDraft({ message: msg, proposal: p, answers }).catch(() => {}); }, 600);
+    return () => clearTimeout(t);
+  }, [p, answers, msg, saved]);
 
   const spec = useMemo(() => (p?.spec ? applyAnswers(p.spec, answers) : null), [p, answers]);
   const nodes = spec ? [spec.trigger, ...spec.steps] : [];
+  const callouts = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const i of p?.issues ?? []) {
+      if (i.severity !== "warning" || MISSING.has(i.code)) continue;
+      const n = nodeOf(i.path, nodes);
+      if (n && !out[n.id]) out[n.id] = i.message.charAt(0).toUpperCase() + i.message.slice(1);
+    }
+    for (const n of nodes) if (n.risk?.sends_to_third_party && !out[n.id]) out[n.id] = "This sends information to someone outside your account.";
+    return out;
+  }, [p, nodes]);
+  const providers = useMemo(() => {
+    const out = new Set<string>();
+    for (const i of p?.issues ?? []) if (MISSING.has(i.code)) { const n = nodeOf(i.path, nodes); out.add(PROVIDER[n?.type ?? ""] ?? "an app"); }
+    return [...out];
+  }, [p, nodes]);
+  const firstOpen = nodes.find((n) => describeNode(n).needs.length > 0);
+  const guide: Guide | undefined = portrait ? {
+    portrait: portraitUrl(portrait), name, focusId: (firstOpen ?? nodes[0])?.id ?? null,
+    say: firstOpen ? `needs a detail here: ${describeNode(firstOpen).needs[0]}` : "Everything is filled in. Read it once, then save.",
+  } : undefined;
 
   async function build() {
     if (msg.trim().length < 3 || busy) return;
@@ -32,7 +80,7 @@ export function Build({ name, open, go }: { name: string; open: (id: string) => 
     if (!p?.spec || !spec) return;
     if (p.needs.some((n) => !answers[n.path]?.trim())) { setMissing(true); return; }
     setSaving(true); setErr("");
-    try { const r = await api.createWorkflow(spec); setSaved(r.id); }
+    try { const r = await api.createWorkflow(spec); setSaved(r.id); api.clearDraft().catch(() => {}); }
     catch (e) { setErr(e instanceof ApiError ? e.message : "Couldn't save this workflow."); }
     finally { setSaving(false); }
   }
@@ -47,7 +95,7 @@ export function Build({ name, open, go }: { name: string; open: (id: string) => 
           onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void build(); } }} />
         <button className="btn primary" onClick={() => void build()} disabled={busy || msg.trim().length < 3}>{busy ? "Thinking…" : "Build"}</button>
       </div>
-      {!p && !busy && <div className="chips" style={{ marginTop: 8 }}>{EXAMPLES.map((x) => <button key={x} className="chip" onClick={() => setMsg(x)}>{x}</button>)}</div>}
+      {!p && !busy && <div className="chips" style={{ marginTop: 8 }}>{starters.map((t) => <button key={t.id} className="chip" title={t.sentence} onClick={() => setMsg(t.sentence)}>{t.title}</button>)}</div>}
       {err && <div className="panel error" role="alert" style={{ marginTop: 12 }}>{err}</div>}
       {busy && <div className="panel muted" style={{ marginTop: 12 }}>{name} is working out the steps. This takes a few seconds.</div>}
 
@@ -60,7 +108,11 @@ export function Build({ name, open, go }: { name: string; open: (id: string) => 
         <div className="build-body">
           <section className="build-graph" aria-label="Proposed workflow">
             <div className="wf-bar"><span className="grow">{name}'s proposal · {nodes.length} steps · nothing has run</span></div>
-            <div className="build-stage"><FlowGraph nodes={nodes} /></div>
+            <div className="build-stage"><FlowGraph nodes={nodes} callouts={callouts} guide={guide} /></div>
+            {providers.length > 0 && !saved && (
+              <div className="panel bad-conn" role="status" style={{ margin: "0 16px 10px" }}>
+                <span>Connect {providers.join(" and ")} first, or this can't run.</span>
+                <button className="btn" onClick={() => go("connections")}>Open Connections</button></div>)}
             <p className="wf-summary" style={{ margin: "0 16px 14px" }}>{spec.meta.plain_summary || p.plain_summary}</p>
           </section>
           <aside className="panel build-q" aria-label="Questions">
