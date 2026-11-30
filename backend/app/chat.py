@@ -52,6 +52,7 @@ def stream_openai(http: httpx.Client, cfg: Settings, model: str, system: str, me
                          headers={"Authorization": f"Bearer {cfg.nvidia_api_key}"}, json=body) as r:
             if r.status_code >= 400:
                 r.read()
+                log.warning("nvidia answered %s for model %s: %s", r.status_code, model, r.text[:500])
                 _raise_for_openai(r, "nvidia", "NVIDIA_API_KEY", "NVIDIA_CHAT_MODEL")
             if "application/json" in r.headers.get("content-type", ""):     # provider ignored stream=true
                 r.read()
@@ -120,6 +121,8 @@ def normalize_history(messages: list[dict]) -> list[dict]:
     the assistant. A failed reply leaves a lone user message behind, so merge runs of the same role and drop a leading assistant."""
     out: list[dict] = []
     for m in messages:
+        if not m["content"].strip():        # an empty message (an old blank reply) is rejected by the provider
+            continue
         if out and out[-1]["role"] == m["role"]:
             out[-1] = {"role": m["role"], "content": out[-1]["content"] + "\n\n" + m["content"]}
         else:

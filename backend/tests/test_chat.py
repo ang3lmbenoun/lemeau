@@ -236,3 +236,9 @@ def test_normalize_history_alternates_and_starts_with_user():
             {"role": "assistant", "content": "c"}, {"role": "user", "content": "d"}]
     assert normalize_history(msgs) == [{"role": "user", "content": "a\n\nb"}, {"role": "assistant", "content": "c"},
                                        {"role": "user", "content": "d"}]
+
+
+def test_old_blank_assistant_message_is_not_sent(env):
+    from app.chat import normalize_history
+    msgs = [{"role": "user", "content": "a"}, {"role": "assistant", "content": ""}, {"role": "user", "content": "b"}]
+    assert normalize_history(msgs) == [{"role": "user", "content": "a\n\nb"}]
