@@ -262,3 +262,28 @@ def test_reasoning_text_is_never_shown(env):
     fake.responses = [httpx.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})]
     shown = text_of(events(c.post("/chat", json={"message": "hi"}, headers=h)))
     assert shown == "Answer." and "secret" not in shown
+
+
+def test_gemini_provider_uses_google_endpoint_key_and_model(env):
+    c, fake, cfg = env
+    seen = {}
+
+    def h(request: httpx.Request):
+        seen["url"], seen["auth"] = str(request.url), request.headers["authorization"]
+        return openai_sse("hello ", "there")(request) if callable(openai_sse("x")) else openai_sse("hello ", "there")
+    fake.responses = [h]
+    app.dependency_overrides[get_settings] = lambda: cfg.model_copy(update={"ai_provider": "gemini", "gemini_api_key": "AIza-test"})
+    hdr = signup(c, level="c")
+    evs = events(c.post("/chat", json={"message": "hi"}, headers=hdr))
+    assert text_of(evs) == "hello there"
+    assert seen["url"].startswith("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+    assert seen["auth"] == "Bearer AIza-test"
+    assert fake.requests[0]["model"] == "gemini-2.5-flash"
+
+
+def test_gemini_without_key_says_which_variable_to_set(env):
+    c, fake, cfg = env
+    app.dependency_overrides[get_settings] = lambda: cfg.model_copy(update={"ai_provider": "gemini", "gemini_api_key": ""})
+    hdr = signup(c, level="c")
+    evs = events(c.post("/chat", json={"message": "hi"}, headers=hdr))
+    assert evs[-1][1]["code"] == "gemini.no_key" and not fake.requests

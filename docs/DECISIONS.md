@@ -59,3 +59,6 @@
 - Events: recent real events (max 5) or supplied payloads, copied as trigger events keyed `rehearsal:{id}:{i}` so live dedupe is untouched.
 - Report is plain words ("N rows would be added", "none were sent"). A rehearsal passes only if every run succeeded.
 - Activation requires a passed rehearsal for the current version (`LEMEAU_REQUIRE_REHEARSAL`, default true). A new version resets the gate.
+
+## AI provider: Gemini (Google AI Studio) added (2026-11-30)
+NVIDIA's free model list kept changing (model_not_found). `AI_PROVIDER=gemini` uses Google's OpenAI-compatible endpoint for chat and ai.extract with GEMINI_API_KEY / GEMINI_MODEL (default gemini-2.5-flash, free tier). Same code path as NVIDIA; native tool calling is expected to work. Free-tier limits apply and may use data for training, so dev only.

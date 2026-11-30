@@ -40,21 +40,25 @@ def _delta_text(delta: dict) -> str:
     return ""
 
 
-def stream_openai(http: httpx.Client, cfg: Settings, model: str, system: str, messages: list[dict]) -> Iterator[str]:
-    if not cfg.nvidia_api_key:
-        raise StepError("nvidia.no_key", "permission", "NVIDIA_API_KEY is not set in .env, so the companion cannot answer.")
+def stream_openai(http: httpx.Client, cfg: Settings, model: str, system: str, messages: list[dict], *,
+                  base_url: str | None = None, api_key: str | None = None, label: str = "nvidia",
+                  key_env: str = "NVIDIA_API_KEY", model_env: str = "NVIDIA_CHAT_MODEL") -> Iterator[str]:
+    base_url = base_url or cfg.nvidia_base_url
+    api_key = cfg.nvidia_api_key if api_key is None else api_key
+    if not api_key:
+        raise StepError(f"{label}.no_key", "permission", f"{key_env} is not set in .env, so the companion cannot answer.")
     body = {"model": model, "stream": True, "temperature": 0.6, "max_tokens": cfg.chat_max_tokens,
             "messages": [{"role": "system", "content": system}, *messages]}
     sample: list[str] = []          # first raw events, kept only to explain an empty reply
     got = False
     thought = False                 # the model sent reasoning but no answer text
     try:
-        with http.stream("POST", f"{cfg.nvidia_base_url.rstrip('/')}/chat/completions",
-                         headers={"Authorization": f"Bearer {cfg.nvidia_api_key}"}, json=body) as r:
+        with http.stream("POST", f"{base_url.rstrip('/')}/chat/completions",
+                         headers={"Authorization": f"Bearer {api_key}"}, json=body) as r:
             if r.status_code >= 400:
                 r.read()
-                log.warning("nvidia answered %s for model %s: %s", r.status_code, model, r.text[:500])
-                _raise_for_openai(r, "nvidia", "NVIDIA_API_KEY", "NVIDIA_CHAT_MODEL")
+                log.warning("%s answered %s for model %s: %s", label, r.status_code, model, r.text[:500])
+                _raise_for_openai(r, label, key_env, model_env)
             if "application/json" in r.headers.get("content-type", ""):     # provider ignored stream=true
                 r.read()
                 try:
@@ -80,11 +84,11 @@ def stream_openai(http: httpx.Client, cfg: Settings, model: str, system: str, me
                         got = True
                         yield piece
     except httpx.TransportError as exc:
-        raise StepError("network.unreachable", "transient", "Could not reach NVIDIA", raw={"type": type(exc).__name__}) from None
+        raise StepError("network.unreachable", "transient", f"Could not reach {label}", raw={"type": type(exc).__name__}) from None
     if not got:
-        log.warning("nvidia returned no text for model %s; first events: %s", model, sample)
-        why = ("It spent its whole token budget thinking. Raise CHAT_MAX_TOKENS in .env, or pick a model that does not think, in NVIDIA_CHAT_MODEL."
-               if thought else "Try another model in NVIDIA_CHAT_MODEL.")
+        log.warning("%s returned no text for model %s; first events: %s", label, model, sample)
+        why = (f"It spent its whole token budget thinking. Raise CHAT_MAX_TOKENS in .env, or pick a model that does not think, in {model_env}."
+               if thought else f"Try another model in {model_env}.")
         raise StepError("ai.empty_reply", "unknown", f"The model {model} sent back an empty reply. {why}", raw=sample)
 
 
@@ -110,9 +114,13 @@ def provider_stream(http: httpx.Client, cfg: Settings, system: str, messages: li
     if cfg.ai_provider == "nvidia":
         model = cfg.nvidia_chat_model or cfg.nvidia_model
         return model, stream_openai(http, cfg, model, system, messages)
+    if cfg.ai_provider == "gemini":
+        model = cfg.gemini_chat_model or cfg.gemini_model
+        return model, stream_openai(http, cfg, model, system, messages, base_url=cfg.gemini_base_url, api_key=cfg.gemini_api_key,
+                                    label="gemini", key_env="GEMINI_API_KEY", model_env="GEMINI_CHAT_MODEL")
     if cfg.ai_provider == "anthropic":
         return cfg.anthropic_model, stream_anthropic(http, cfg, cfg.anthropic_model, system, messages)
-    raise StepError("ai.bad_provider", "permission", f"AI_PROVIDER must be anthropic or nvidia, not '{cfg.ai_provider}'.")
+    raise StepError("ai.bad_provider", "permission", f"AI_PROVIDER must be gemini, anthropic or nvidia, not '{cfg.ai_provider}'.")
 
 
 def _chunks(text: str, size: int = 24) -> Iterator[str]:

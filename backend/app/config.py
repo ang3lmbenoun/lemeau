@@ -17,11 +17,15 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     slack_bot_token: str = ""
-    ai_provider: str = "anthropic"        # anthropic | nvidia
+    ai_provider: str = "anthropic"        # anthropic | nvidia | gemini
     anthropic_api_key: str = ""
     nvidia_api_key: str = ""
     nvidia_model: str = "mistralai/mistral-large-4-1t-a52b"
     nvidia_chat_model: str = ""           # fast model for conversation; empty = use NVIDIA_MODEL
+    gemini_api_key: str = ""              # Google AI Studio key (aistudio.google.com), free tier
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_chat_model: str = ""           # empty = use GEMINI_MODEL
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     lemeau_require_rehearsal: bool = True
     chat_max_tokens: int = 2500          # reasoning models spend part of this thinking before they answer
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"

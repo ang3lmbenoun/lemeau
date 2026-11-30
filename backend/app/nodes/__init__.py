@@ -24,13 +24,18 @@ def build_handlers(db, crypto, cfg, http):
         return post_message(http, blob["bot_token"], ctx.params, ctx.idempotency_key)
 
     def ai_extract(ctx):
+        if cfg.ai_provider == "gemini":
+            asked = ctx.params.get("model") or ""
+            model = asked if asked.startswith("gemini") else cfg.gemini_model
+            return extract_openai(http, cfg.gemini_base_url, cfg.gemini_api_key, model, ctx.params,
+                                  label="gemini", key_env="GEMINI_API_KEY", model_env="GEMINI_MODEL")
         if cfg.ai_provider == "nvidia":
             asked = ctx.params.get("model") or ""
             model = asked if "/" in asked else cfg.nvidia_model      # "claude-haiku" in a spec means "the default"
             return extract_openai(http, cfg.nvidia_base_url, cfg.nvidia_api_key, model, ctx.params,
                                   label="nvidia", key_env="NVIDIA_API_KEY", model_env="NVIDIA_MODEL")
         if cfg.ai_provider != "anthropic":
-            raise StepError("ai.bad_provider", "permission", f"AI_PROVIDER must be anthropic or nvidia, not '{cfg.ai_provider}'.")
+            raise StepError("ai.bad_provider", "permission", f"AI_PROVIDER must be gemini, anthropic or nvidia, not '{cfg.ai_provider}'.")
         return extract(http, cfg.anthropic_api_key, cfg.anthropic_model, ctx.params)
 
     return {"sheets.upsert_row": sheets_upsert, "slack.post_message": slack_post, "ai.extract": ai_extract}
