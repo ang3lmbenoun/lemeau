@@ -3,6 +3,7 @@ import { AlertTriangle, Bell, BookOpen, ChevronRight, CircleAlert, Clock, Cog, F
 import { CompanionPanel } from "../components/CompanionPanel";
 import { Logo } from "../components/Logo";
 import { needsAttention, useData } from "../lib/data";
+import { Build } from "../pages/Build";
 import { Automations } from "../pages/Automations";
 import { Connections } from "../pages/Connections";
 import { Operations } from "../pages/Operations";
@@ -21,7 +22,7 @@ const NAV = [
   { id: "templates", label: "Templates", Icon: FileText },
   { id: "settings", label: "Settings", Icon: Gear },
 ] as const;
-type Page = (typeof NAV)[number]["id"];
+type Page = (typeof NAV)[number]["id"] | "build";
 
 export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }: {
   email: string; companion: Companion; profile: ProfileResponse;
@@ -30,7 +31,7 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
   const [page, setPage] = useState<Page>("overview");
   const [wfId, setWfId] = useState<string | null>(null);
   const [outbox, setOutbox] = useState<string | null>(null);
-  const [focusKey, setFocusKey] = useState(0);
+  const [focusKey] = useState(0);
   const data = useData();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -41,7 +42,7 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
   const attention = needsAttention(data);
   const go = (p: string) => { setWfId(null); setPage(p as Page); };
   const open = (id: string) => { setWfId(id); setPage("automations"); };
-  const create = () => { go("overview"); setFocusKey((k) => k + 1); };
+  const create = () => go("build");
 
   return (
     <div className="shell">
@@ -81,6 +82,7 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
         </header>
         <main className="main" id="main">
           {page === "overview" && <Overview data={data} who={who} ask={setOutbox} focusKey={focusKey} go={go} open={open} />}
+          {page === "build" && <Build name={companion.name} open={open} go={go} />}
           {page === "automations" && (wfId ? <WorkflowView id={wfId} back={() => setWfId(null)} /> : <Automations data={data} open={open} />)}
           {page === "operations" && <Operations data={data} open={open} />}
           {page === "connections" && <Connections data={data} />}

@@ -27,3 +27,10 @@ export interface WorkflowDetail {
   spec: { meta: { name: string; plain_summary?: string }; trigger: SpecNode; steps: SpecNode[] };
 }
 export interface NodeEntry { type: string; kind: "trigger" | "action" | "logic"; provider: string | null; effect: boolean; built: boolean }
+
+export interface Proposal {
+  ok: boolean; tries: number; plain_summary: string;
+  spec: (WorkflowDetail["spec"] & Record<string, unknown>) | null;
+  needs: { path: string; question: string }[]; problems: string[];
+  issues: { code: string; path: string; message: string; severity: string }[];
+}

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
-import { ArrowLeft, Info, Plus } from "lucide-react";
+import { ArrowLeft, Info } from "lucide-react";
 import { api } from "../api";
+import { FlowGraph } from "../components/FlowGraph";
 import { nodeInfo } from "../lib/nodes";
 import type { NodeEntry, SpecNode, WorkflowDetail } from "../types";
 
@@ -12,7 +13,6 @@ export function WorkflowView({ id, back }: { id: string; back: () => void }) {
   const [err, setErr] = useState("");
   const [sel, setSel] = useState<SpecNode | null>(null);
   const [tools, setTools] = useState<NodeEntry[]>([]);
-  const [note, setNote] = useState(false);
   useEffect(() => { setWf(null); setSel(null); api.workflow(id).then(setWf).catch(() => setErr("Couldn't open this workflow.")); }, [id]);
   useEffect(() => { api.nodes().then(setTools).catch(() => setTools([])); }, []);
 
@@ -32,20 +32,8 @@ export function WorkflowView({ id, back }: { id: string; back: () => void }) {
               <div className="tool" key={t.type} title={i.plain}><span className="ico"><i.Icon size={13} /></span><span>{i.label}</span>{!t.built && <span className="tag soon">soon</span>}</div>); })}</div>); })}
         </aside>
         <section className="wf-canvas" aria-label="Workflow steps">
-          <div className="wf-bar"><span className="grow">{nodes.length} nodes · click one to see its settings</span>
-            {note && <span className="tag">Placing tools arrives in Phase 3</span>}</div>
-          <div className="wf-stage">
-            {nodes.map((n, i) => { const info = nodeInfo(n.type); return (
-              <Fragment key={n.id}>
-                <button className={`node ${i === 0 ? "trigger" : ""}`} aria-pressed={sel?.id === n.id} onClick={() => setSel(sel?.id === n.id ? null : n)}>
-                  <span className="step-no">{i === 0 ? "Trigger" : i}</span>
-                  <span className="nh"><span className="ico"><info.Icon size={15} /></span><span><b>{info.label}</b><small>{n.type}</small></span></span>
-                  <span className="tags">{n.risk?.sends_to_third_party && <span className="tag warn">Sends data out</span>}{n.approval && n.approval !== "none" && <span className="tag">Asks first</span>}</span>
-                </button>
-                <span className="link" aria-hidden />
-              </Fragment>); })}
-            <button className="add-node" aria-label="Add tool" onClick={() => setNote(true)}><Plus size={16} /></button>
-          </div>
+          <div className="wf-bar"><span className="grow">{nodes.length} steps · click one to see its settings</span></div>
+          <div className="build-stage"><FlowGraph nodes={nodes} selectedId={sel?.id} onSelect={(n) => setSel(sel?.id === n.id ? null : n)} /></div>
         </section>
       </div>
       <div className="panel wf-inspect">

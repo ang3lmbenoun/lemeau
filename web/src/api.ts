@@ -1,5 +1,5 @@
 import { SSEParser, type SSEEvent } from "./sse";
-import type { ChatMessage, Companion, Credential, NodeEntry, ProfileResponse, ProfileUpdate, RunRow, WorkflowDetail, WorkflowRow } from "./types";
+import type { ChatMessage, Companion, Credential, NodeEntry, ProfileResponse, ProfileUpdate, Proposal, RunRow, WorkflowDetail, WorkflowRow } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -10,6 +10,7 @@ async function toError(r: Response): Promise<ApiError> {
   try { body = await r.json(); } catch { /* not json */ }
   const d = body?.detail ?? body;
   if (Array.isArray(d)) return new ApiError(r.status, "invalid", d.map((x: any) => x.msg).join("; "));
+  if (Array.isArray(d?.issues)) return new ApiError(r.status, d.code ?? "spec.rejected", d.issues.filter((i: any) => i.severity === "error").map((i: any) => i.message).join(" "));
   return new ApiError(r.status, d?.code ?? `http.${r.status}`, d?.message ?? "Something went wrong.");
 }
 
@@ -35,6 +36,8 @@ export const api = {
   runs: () => call<RunRow[]>("/runs"),
   workflow: (id: string) => call<WorkflowDetail>(`/workflows/${id}`),
   nodes: () => call<NodeEntry[]>("/nodes"),
+  propose: (message: string) => call<Proposal>("/brain/propose", { method: "POST", body: body({ message }) }),
+  createWorkflow: (spec: unknown) => call<{ id: string; status: string }>("/workflows", { method: "POST", body: body(spec) }),
 };
 
 /** Sends one chat message and reports each server event. Resolves when the stream ends. */
