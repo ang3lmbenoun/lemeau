@@ -53,3 +53,9 @@
 - Profile text fields are flattened to one line and length-limited on the way in, because they are later placed inside prompts. Prompt assembler (slice 2) will still quote them as data.
 - Defaults: send_policy=ask_always, explain_depth=short, effective tech level with no signal = novice (safest vocabulary).
 - Not done yet: profanity filter on the companion name (UI slice).
+
+## Phase 3 slice 1: rehearsal mode (2026-11-30)
+- Rehearsal runs reuse the real engine with `runs.mode='rehearsal'`. Nodes with an effect (sheets, slack) run a pure PREVIEW from `app/previews.py`; nodes without an effect (ai.extract) run for real; an effect node with no preview aborts with `rehearsal.no_preview`.
+- Events: recent real events (max 5) or supplied payloads, copied as trigger events keyed `rehearsal:{id}:{i}` so live dedupe is untouched.
+- Report is plain words ("N rows would be added", "none were sent"). A rehearsal passes only if every run succeeded.
+- Activation requires a passed rehearsal for the current version (`LEMEAU_REQUIRE_REHEARSAL`, default true). A new version resets the gate.

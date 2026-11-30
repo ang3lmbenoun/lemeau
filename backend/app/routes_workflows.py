@@ -10,6 +10,7 @@ from sqlalchemy.engine import Engine
 
 from app.config import Settings, get_settings
 from app.google_oauth import ensure_owner
+from app import rehearsal
 from app.nodes import IMPLEMENTED_NODES
 from app.routes_oauth import get_db
 from app.spec import WorkflowSpec
@@ -81,6 +82,9 @@ def activate(wf_id: UUID, db: Engine = Depends(get_db), cfg: Settings = Depends(
     issues = _issues(WorkflowSpec.model_validate(row[0]), _credentials(db, user_id))
     if any(i["severity"] == "error" for i in issues):
         raise HTTPException(422, {"code": "spec.rejected", "issues": issues})
+    if cfg.lemeau_require_rehearsal and not rehearsal.passed_for_current_version(db, wf_id):
+        raise HTTPException(409, {"code": "rehearsal.required",
+                                  "message": "Rehearse this workflow first. It goes live after one rehearsal passes."})
     _set_status(db, wf_id, "active", ("draft", "paused", "error"))
     # Start the Gmail cursor at "now" the first time: only mail that arrives after activation is processed.
     from app.trigger_state import get_state
@@ -88,6 +92,26 @@ def activate(wf_id: UUID, db: Engine = Depends(get_db), cfg: Settings = Depends(
         now = datetime.now(timezone.utc).isoformat()
         save_state(db, wf_id, {"cursor": now, "last_polled_at": None})
     return {"id": str(wf_id), "status": "active"}
+
+
+@router.post("/workflows/{wf_id}/rehearse", status_code=202)
+def rehearse(wf_id: UUID, body: dict | None = None, db: Engine = Depends(get_db)):
+    payloads = (body or {}).get("payloads")
+    if payloads is not None and (not isinstance(payloads, list) or not all(isinstance(p, dict) for p in payloads)):
+        raise HTTPException(422, {"code": "rehearsal.bad_payloads", "message": "payloads must be a list of objects"})
+    try:
+        rid = rehearsal.start(db, wf_id, payloads)
+    except rehearsal.RehearsalError as exc:
+        raise HTTPException(422 if exc.code != "workflow.not_found" else 404, {"code": exc.code, "message": exc.message})
+    return {"rehearsal_id": str(rid)}
+
+
+@router.get("/workflows/{wf_id}/rehearsal")
+def latest_rehearsal(wf_id: UUID, db: Engine = Depends(get_db)):
+    rep = rehearsal.latest(db, wf_id)
+    if rep is None:
+        raise HTTPException(404, {"code": "rehearsal.none", "message": "This workflow has not been rehearsed yet."})
+    return rep
 
 
 @router.post("/workflows/{wf_id}/pause")

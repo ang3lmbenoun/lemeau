@@ -25,6 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
 from app.engine.errors import LostLease, RunAbort, StepError
+from app.previews import PREVIEWS
 from app.spec import WorkflowSpec
 from app.spec.expressions import ExpressionError, evaluate, render
 from app.spec.models import Step
@@ -67,6 +68,7 @@ class RunEngine:
         refresh_credential: Callable[[UUID, str], bool] | None = None,
         debug_step_delay_s: float = 0,
         debug_before_step_delay_s: float = 0,
+        previews: Mapping[str, Handler] | None = None,
     ):
         self.db = db
         self.handlers = dict(handlers)
@@ -75,6 +77,7 @@ class RunEngine:
         self.max_claims = max_claims
         self.rng = rng or random.Random()
         self.refresh_credential = refresh_credential
+        self.previews = dict(PREVIEWS if previews is None else previews)
         self.debug_before_step_delay_s = debug_before_step_delay_s   # test hook: pause before a step's handler runs
         self.debug_step_delay_s = debug_step_delay_s   # test hook: pause after a step's effect, before its result is saved
 
@@ -217,16 +220,15 @@ class RunEngine:
 
     def _run_step(self, run: dict, worker: str, spec: WorkflowSpec, step: Step, ctx: dict) -> str:
         run_id = run["id"]
-        handler = self.handlers.get(step.type)
-        if handler is None:
-            raise RunAbort("engine.no_handler", f"no handler for node type {step.type}")
+        simulated = run.get("mode") == "rehearsal"
+        handler = self._pick_handler(step.type, simulated)
         try:
             params = render(step.params, ctx)
             key = render(step.idempotency_key, ctx) if step.idempotency_key else None
         except ExpressionError as exc:
             raise RunAbort("spec.expression_failed", f"step {step.id}: {exc}") from None
 
-        if key is not None:
+        if key is not None and not simulated:
             reused = self._succeeded_by_key(key)
             if reused is not None:
                 self._record_reuse(run_id, worker, step.id, key, reused)
@@ -236,10 +238,10 @@ class RunEngine:
 
         attempt, retries_used = self._attempt_counts(run_id, step.id)
         attempt += 1
-        self._start_attempt(run_id, worker, step.id, attempt, params, key)
+        self._start_attempt(run_id, worker, step.id, attempt, params, key, simulated)
         self._heartbeat(run_id, worker)
         self._log("step_start", run_id=run_id, step=step.id, attempt=attempt)
-        sctx = StepContext(run_id, step.id, step.type, params, step.credential, key, attempt, run["user_id"])
+        sctx = StepContext(run_id, step.id, step.type, params, step.credential, key, attempt, run["user_id"], simulated)
         if self.debug_before_step_delay_s:
             self._log("debug_before_step_delay", level=logging.WARNING, run_id=run_id, step=step.id,
                       seconds=self.debug_before_step_delay_s)
@@ -333,13 +335,29 @@ class RunEngine:
         if n == 0:
             raise LostLease()
 
-    def _start_attempt(self, run_id, worker, step_id, attempt, params, key) -> None:
+    def _pick_handler(self, node_type: str, rehearsal: bool) -> Handler:
+        """Live runs use the real handler. Rehearsals use a preview for any node with an effect; nodes without an
+        effect run for real. A node with an effect and no preview blocks the rehearsal rather than risk a write."""
+        if rehearsal:
+            if node_type in self.previews:
+                return self.previews[node_type]
+            from app.spec.registry import NODE_TYPES
+            info = NODE_TYPES.get(node_type)
+            if info is not None and not info.effect and node_type in self.handlers:
+                return self.handlers[node_type]
+            raise RunAbort("rehearsal.no_preview", f"{node_type} has no safe preview yet, so it cannot be rehearsed")
+        handler = self.handlers.get(node_type)
+        if handler is None:
+            raise RunAbort("engine.no_handler", f"no handler for node type {node_type}")
+        return handler
+
+    def _start_attempt(self, run_id, worker, step_id, attempt, params, key, simulated: bool = False) -> None:
         with self.db.begin() as c:
             self._fence(c, run_id, worker)
             c.execute(text(
-                "INSERT INTO run_steps(run_id, step_id, attempt, status, input, idempotency_key, started_at) "
-                "VALUES (:r, :s, :a, 'running', CAST(:i AS jsonb), :k, :now)"),
-                {"r": run_id, "s": step_id, "a": attempt, "i": json.dumps(params), "k": key, "now": self.clock()})
+                "INSERT INTO run_steps(run_id, step_id, attempt, status, input, idempotency_key, started_at, simulated) "
+                "VALUES (:r, :s, :a, 'running', CAST(:i AS jsonb), :k, :now, :sim)"),
+                {"r": run_id, "s": step_id, "a": attempt, "i": json.dumps(params), "k": key, "now": self.clock(), "sim": simulated})
 
     def _record_skip(self, run_id, worker, step_id) -> None:
         with self.db.begin() as c:
@@ -420,10 +438,10 @@ class RunEngine:
     def _load_run(self, run_id: UUID) -> dict:
         with self.db.connect() as c:
             row = c.execute(text(
-                "SELECT r.id, r.version_id, w.user_id, v.spec, e.payload "
+                "SELECT r.id, r.version_id, w.user_id, v.spec, e.payload, r.mode "
                 "FROM runs r JOIN workflows w ON w.id=r.workflow_id JOIN workflow_versions v ON v.id=r.version_id "
                 "LEFT JOIN trigger_events e ON e.id=r.trigger_event_id WHERE r.id=:r"), {"r": run_id}).one()
-        return {"id": row[0], "version_id": row[1], "user_id": row[2], "spec": row[3], "payload": row[4] or {}}
+        return {"id": row[0], "version_id": row[1], "user_id": row[2], "spec": row[3], "payload": row[4] or {}, "mode": row[5]}
 
     def _mark_lost_attempts(self, run_id: UUID, worker: str) -> None:
         """Attempts left 'running' by a worker that died are closed out so history is truthful."""
