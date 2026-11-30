@@ -37,7 +37,7 @@ SEND_POLICY = {
 
 EXPLAIN_DEPTH = {
     "short": "Keep answers to about three sentences.",
-    "steps": "Give answers as short numbered steps.",
+    "steps": "When the user asks how to do something with more than one action, give short numbered steps. For greetings, chat, questions and explanations, answer in plain sentences and never number them.",
     "full": "Give the full reason as well as the answer.",
 }
 
