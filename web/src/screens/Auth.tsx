@@ -40,6 +40,10 @@ export function Auth({ onDone }: { onDone: () => void }) {
         <div className="center"><Logo animated />
           <h1 className="display" style={{ fontFamily: "var(--font-ui)" }}>{login ? "Welcome back" : "Create your workspace"}</h1>
           <div className="sub">{login ? "Sign in to your workspace" : "Everything stays on this computer"}</div></div>
+        <div className="seg" role="tablist" aria-label="Sign in or create an account">
+          <button type="button" role="tab" aria-selected={login} onClick={() => { setMode("login"); setError(""); }}>Sign in</button>
+          <button type="button" role="tab" aria-selected={!login} onClick={() => { setMode("register"); setError(""); }}>Create account</button>
+        </div>
         <div className="field"><label htmlFor="email">Email</label>
           <input id="email" type="email" autoComplete="email" required placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div className="field"><label htmlFor="pw">Password</label>
@@ -49,8 +53,6 @@ export function Auth({ onDone }: { onDone: () => void }) {
           {!login && <span className="hint">At least 10 characters. Three or four random words work well.</span>}</div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary" disabled={busy}>{busy ? "One moment…" : <>{login ? "Continue" : "Create account"} <ArrowRight size={15} /></>}</button>
-        <div className="auth-switch">{login ? "New here? " : "Already have an account? "}
-          <button type="button" className="btn link" onClick={() => { setMode(login ? "register" : "login"); setError(""); }}>{login ? "Create an account" : "Sign in"}</button></div>
       </form>
     </div>
   );

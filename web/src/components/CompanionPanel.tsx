@@ -121,7 +121,7 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
 
         {tab === "ava" && (<>
           <div className="chead">
-            <CompanionAvatar avatar={companion.avatar} state={state} size={88} name={name} />
+            <CompanionAvatar avatar={companion.avatar} state={state} size={108} tall name={name} />
             <div style={{ minWidth: 0, flex: 1 }}>
               <h2>{name}</h2>
               <div className="role">AI Operations Partner</div>
@@ -139,8 +139,8 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
               <div key={m.id} className={`msg ${m.role}`}>
                 {m.role === "assistant" && <img className="mini" src={portraitUrl(companion.avatar.portrait)} alt="" />}
                 <div>
-                  <div className="bubble">{m.content || (busy && m.role === "assistant" ? "…" : "")}</div>
-                  {m.at && <span className="time">{m.at}</span>}
+                  <div className={`bubble ${m.error ? "err" : ""}`}>{m.content || (busy && m.role === "assistant" ? <span className="typing" aria-label={`${name} is typing`}><i /><i /><i /></span> : "")}</div>
+                  {m.at && <span className="time">{m.role === "assistant" ? `${name} · ` : ""}{m.at}</span>}
                   {m === lastAssistant && !busy && !onboarding && msgs.length > 2 && (
                     <div className="tools"><button onClick={() => explain("simpler")}>Explain simpler</button><button onClick={() => explain("detail")}>Give me the details</button></div>)}
                 </div>

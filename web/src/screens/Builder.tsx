@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, ApiError } from "../api";
 import { CompanionAvatar } from "../components/CompanionAvatar";
-import { ACCENTS, PORTRAITS, portraitUrl } from "../portraits";
+import { ACCENTS, PORTRAITS, defaultName, portraitUrl } from "../portraits";
 import { TONES } from "../tones";
 import type { Companion, Tone } from "../types";
 
@@ -30,8 +30,8 @@ export function Builder({ initial, onSaved, onCancel }: { initial?: Companion | 
             <div className="portrait-grid" role="radiogroup" aria-labelledby="look">
               {PORTRAITS.map((p) => (
                 <button key={p.id} type="button" role="radio" aria-checked={c.avatar.portrait === p.id} aria-label={p.label}
-                  className="portrait-opt" onClick={() => setC({ ...c, avatar: { ...c.avatar, portrait: p.id } })}>
-                  <img src={portraitUrl(p.id)} alt="" />
+                  className="portrait-opt" onClick={() => setC({ ...c, name: !c.name.trim() || c.name.trim() === defaultName(c.avatar.portrait) ? p.name : c.name, avatar: { ...c.avatar, portrait: p.id } })}>
+                  <img src={portraitUrl(p.id)} alt="" /><span className="pname">{p.name}</span>
                 </button>))}
             </div></div>
           <div className="field"><label id="accent">Accent color</label>
