@@ -331,3 +331,6 @@ h1, h2, h3 { color: var(--ink); margin: 0; font-weight: 600; }
   .auth-art { display: none; }
   .auth-head .m-logo { display: block; margin-bottom: 18px; }
 }
+
+.earlier { align-self: center; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 12px; padding: 4px 12px; border-radius: 999px; cursor: pointer; }
+.earlier:hover { color: var(--text); }
