@@ -67,6 +67,8 @@ Acceptance (gate for v1)
 - Induced failure (revoked Google access): each user recovers through the companion's button without asking for help.
 - Any "what does X mean" about a node/webhook/JSON word is logged as a bug.
 
+## Real users (see docs/REAL_USERS.md): planned after the canvas, before inviting anyone
+
 ## Skip in v1
 Billing, teams, roles, sharing. More than 7 node types, marketplace, n8n/Zapier import. Webhook authoring UI. Gmail Pub/Sub push. Public Google verification. Generative avatar art, voice, 3D. Drag-to-wire edge editing. Loops, sub-workflows, parallel fan-out, agent node. Cross-user learning. Version diff UI, import/export. Autonomous third-party sends.
 
