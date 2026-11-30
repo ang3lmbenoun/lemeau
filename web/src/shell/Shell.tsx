@@ -46,7 +46,7 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
-        <div className="logo-wrap"><Logo variant="script" small /></div>
+        <div className="logo-wrap"><Logo small /></div>
         {NAV.map(({ id, label, Icon }) => (
           <button key={id} className="nav-item" aria-current={page === id && !wfId ? "page" : undefined} onClick={() => go(id)}><Icon size={16} />{label}</button>))}
         <button className="btn primary create-btn" onClick={create}><Plus size={15} />Create Workflow</button>
