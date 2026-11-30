@@ -1,5 +1,5 @@
 import { SSEParser, type SSEEvent } from "./sse";
-import type { ChatMessage, Companion, Credential, ProfileResponse, ProfileUpdate, RunRow, WorkflowRow } from "./types";
+import type { ChatMessage, Companion, Credential, NodeEntry, ProfileResponse, ProfileUpdate, RunRow, WorkflowDetail, WorkflowRow } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -33,6 +33,8 @@ export const api = {
   credentials: () => call<Credential[]>("/credentials"),
   workflows: () => call<WorkflowRow[]>("/workflows"),
   runs: () => call<RunRow[]>("/runs"),
+  workflow: (id: string) => call<WorkflowDetail>(`/workflows/${id}`),
+  nodes: () => call<NodeEntry[]>("/nodes"),
 };
 
 /** Sends one chat message and reports each server event. Resolves when the stream ends. */

@@ -21,3 +21,9 @@ export interface Credential { ref: string; provider: string; account_label: stri
 export interface WorkflowRow { id: string; name: string; status: string; created_at: string }
 export interface RunRow { id: string; workflow_id: string; status: string; error_code: string | null; created_at: string }
 export interface ChatMessage { role: "user" | "assistant"; content: string }
+export interface SpecNode { id: string; type: string; credential?: string | null; params?: Record<string, unknown>; approval?: string | null; risk?: { sends_to_third_party?: boolean } | null }
+export interface WorkflowDetail {
+  id: string; name: string; status: string; version: number; plain_summary: string | null;
+  spec: { meta: { name: string; plain_summary?: string }; trigger: SpecNode; steps: SpecNode[] };
+}
+export interface NodeEntry { type: string; kind: "trigger" | "action" | "logic"; provider: string | null; effect: boolean; built: boolean }

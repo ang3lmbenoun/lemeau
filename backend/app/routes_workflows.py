@@ -14,6 +14,7 @@ from app.nodes import IMPLEMENTED_NODES
 from app.routes_oauth import get_db
 from app.spec import WorkflowSpec
 from app.spec.models import spec_hash
+from app.spec.registry import NODE_TYPES
 from app.spec.validator import validate_spec
 from app.trigger_state import save_state
 
@@ -100,6 +101,24 @@ def list_workflows(db: Engine = Depends(get_db)):
     with db.connect() as c:
         rows = c.execute(text("SELECT id, name, status, created_at FROM workflows ORDER BY created_at DESC")).mappings().all()
     return [{**r, "id": str(r["id"])} for r in rows]
+
+
+@router.get("/workflows/{wf_id}")
+def get_workflow(wf_id: UUID, db: Engine = Depends(get_db)):
+    with db.connect() as c:
+        row = c.execute(text(
+            "SELECT w.id, w.name, w.status, w.created_at, v.version, v.spec, v.plain_summary "
+            "FROM workflows w JOIN workflow_versions v ON v.id = w.current_version_id WHERE w.id=:w"), {"w": wf_id}).mappings().first()
+    if row is None:
+        raise HTTPException(404, {"code": "workflow.not_found", "message": "No such workflow."})
+    return {**row, "id": str(row["id"])}
+
+
+@router.get("/nodes")
+def node_catalog():
+    """Node types the runner knows, so the UI can show a tool palette."""
+    return [{"type": t, "kind": n.kind, "provider": n.provider, "effect": n.effect, "built": t in IMPLEMENTED_NODES}
+            for t, n in sorted(NODE_TYPES.items())]
 
 
 @router.get("/runs")

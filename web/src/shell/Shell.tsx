@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, GitBranch, LayoutDashboard, LayoutTemplate, LogOut, PlayCircle, Plug, Search } from "lucide-react";
+import { AlertTriangle, Bell, BookOpen, ChevronRight, CircleAlert, Clock, Cog, FileText, GitBranch, LayoutGrid, LogOut, Plug, Plus, Search, Settings as Gear, Workflow } from "lucide-react";
 import { CompanionPanel } from "../components/CompanionPanel";
+import { Logo } from "../components/Logo";
+import { needsAttention, useData } from "../lib/data";
+import { Automations } from "../pages/Automations";
 import { Connections } from "../pages/Connections";
-import { Dashboard } from "../pages/Dashboard";
-import { Runs } from "../pages/Runs";
-import { Workflows } from "../pages/Workflows";
+import { Operations } from "../pages/Operations";
+import { Overview } from "../pages/Overview";
+import { Settings } from "../pages/Settings";
+import { Soon } from "../pages/Soon";
+import { WorkflowView } from "../pages/WorkflowView";
 import type { Companion, ProfileResponse } from "../types";
 
 const NAV = [
-  { id: "dashboard", label: "Dashboard", Icon: LayoutDashboard },
-  { id: "workflows", label: "Workflows", Icon: GitBranch },
-  { id: "runs", label: "Runs", Icon: PlayCircle },
+  { id: "overview", label: "Overview", Icon: LayoutGrid },
+  { id: "automations", label: "Automations", Icon: Workflow },
+  { id: "knowledge", label: "Knowledge", Icon: BookOpen },
+  { id: "operations", label: "Operations", Icon: Clock },
   { id: "connections", label: "Connections", Icon: Plug },
-  { id: "templates", label: "Templates", Icon: LayoutTemplate },
+  { id: "templates", label: "Templates", Icon: FileText },
+  { id: "settings", label: "Settings", Icon: Gear },
 ] as const;
 type Page = (typeof NAV)[number]["id"];
 
@@ -20,44 +27,71 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
   email: string; companion: Companion; profile: ProfileResponse;
   onEdit: () => void; onProfile: (p: ProfileResponse) => void; onLogout: () => void;
 }) {
-  const [page, setPage] = useState<Page>("dashboard");
+  const [page, setPage] = useState<Page>("overview");
+  const [wfId, setWfId] = useState<string | null>(null);
+  const [outbox, setOutbox] = useState<string | null>(null);
+  const [focusKey, setFocusKey] = useState(0);
+  const data = useData();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); input.current?.focus(); } };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, []);
   const who = profile.profile.preferred_name ?? email.split("@")[0];
-  const label = NAV.find((n) => n.id === page)!.label;
+  const attention = needsAttention(data);
+  const go = (p: string) => { setWfId(null); setPage(p as Page); };
+  const open = (id: string) => { setWfId(id); setPage("automations"); };
+  const create = () => { go("overview"); setFocusKey((k) => k + 1); };
 
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
-        <div className="wordmark">Lemeau<span className="dot">.</span></div>
-        {NAV.map(({ id, label: l, Icon }) => (
-          <button key={id} className="nav-item" aria-current={page === id ? "page" : undefined} onClick={() => setPage(id)}><Icon size={18} />{l}</button>))}
+        <div className="logo-wrap"><Logo variant="script" small /></div>
+        {NAV.map(({ id, label, Icon }) => (
+          <button key={id} className="nav-item" aria-current={page === id && !wfId ? "page" : undefined} onClick={() => go(id)}><Icon size={16} />{label}</button>))}
+        <button className="btn primary create-btn" onClick={create}><Plus size={15} />Create Workflow</button>
+
+        <div className="side-h">Recent Workflows <button onClick={() => go("automations")}>View all</button></div>
+        {data.workflows.length === 0 && <div className="muted" style={{ padding: "4px 10px", fontSize: 12 }}>{data.loaded ? "None yet" : "Loading…"}</div>}
+        {data.workflows.slice(0, 5).map((w) => (
+          <button key={w.id} className="recent" onClick={() => open(w.id)}><GitBranch size={14} color="#7B7D8E" /><span className="name">{w.name}</span>
+            <span className={`dotc ${w.status === "active" ? "" : w.status === "error" ? "bad" : "warn"}`} /></button>))}
+
+        {attention.length > 0 && (<>
+          <div className="side-h">Needs Attention ({attention.length})</div>
+          {attention.slice(0, 3).map((a) => (
+            <button key={a.id} className="needs-item" onClick={() => go(a.target)}>
+              <span className={`ico ${a.kind}`}>{a.kind === "danger" ? <CircleAlert size={15} /> : <AlertTriangle size={15} />}</span><span>{a.title}</span></button>))}</>)}
+
         <div className="userrow">
-          <div className="initials" aria-hidden>{who.slice(0, 1).toUpperCase()}</div>
+          <div className="initials" aria-hidden>{who.slice(0, 2).toUpperCase()}</div>
           <div className="who"><b>{who}</b><span>{email}</span></div>
-          <button className="menu-btn" aria-label="Sign out" onClick={onLogout}><LogOut size={16} /></button>
+          <button className="icon-btn" aria-label="Sign out" onClick={onLogout}><LogOut size={15} /></button>
         </div>
       </nav>
       <div className="workspace">
         <header className="topbar">
-          <div className="crumbs"><span>Lemeau</span><span>/</span><b>{label}</b></div>
-          <label className="search"><Search size={16} /><span className="sr-only">Ask {companion.name}</span>
-            <input ref={input} placeholder={`Ask ${companion.name}…`} style={{ border: 0, background: "none", outline: "none", flex: 1 }}
-              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /><kbd>⌘K</kbd></label>
-          <button className="bell" aria-label="Notifications"><Bell size={18} /></button>
+          <label className="search"><Search size={15} /><span className="sr-only">Ask {companion.name}</span>
+            <input ref={input} placeholder={`Search workflows, tools, or ask ${companion.name}…`}
+              onKeyDown={(e) => { if (e.key === "Enter" && e.currentTarget.value.trim()) { setOutbox(e.currentTarget.value.trim()); e.currentTarget.value = ""; e.currentTarget.blur(); } }} /><kbd>⌘ K</kbd></label>
+          <div className="top-right">
+            <button className="icon-btn bell" aria-label="Notifications" onClick={() => go("operations")}><Bell size={17} />{attention.length > 0 && <span className="n" />}</button>
+            <div className="avatar-top" aria-hidden>{who.slice(0, 2).toUpperCase()}</div>
+          </div>
         </header>
         <main className="main" id="main">
-          {page === "dashboard" && <Dashboard name={who} go={(p) => setPage(p as Page)} />}
-          {page === "workflows" && <Workflows />}
-          {page === "runs" && <Runs />}
-          {page === "connections" && <Connections />}
-          {page === "templates" && <div className="panel"><h2 className="display" style={{ fontSize: 28 }}>Templates</h2><p className="muted">Ready-made workflows arrive in Phase 3, together with the canvas.</p></div>}
+          {page === "overview" && <Overview data={data} who={who} ask={setOutbox} focusKey={focusKey} go={go} open={open} />}
+          {page === "automations" && (wfId ? <WorkflowView id={wfId} back={() => setWfId(null)} /> : <Automations data={data} open={open} />)}
+          {page === "operations" && <Operations data={data} open={open} />}
+          {page === "connections" && <Connections data={data} />}
+          {page === "knowledge" && <Soon title="Knowledge" text="Notes, documents and examples your companion can learn from. Planned for Phase 3." />}
+          {page === "templates" && <Soon title="Templates" text="Ready-made workflows you can install in one click. Planned for Phase 3, together with the canvas." />}
+          {page === "settings" && <Settings email={email} onEdit={onEdit} onLogout={onLogout} />}
         </main>
-        <CompanionPanel companion={companion} profile={profile} onProfile={onProfile} onEdit={onEdit} inputRef={input} />
+        <CompanionPanel companion={companion} profile={profile} onProfile={onProfile} onEdit={onEdit} inputRef={input}
+          outbox={outbox} clearOutbox={() => setOutbox(null)} data={data} attention={attention} go={go} />
       </div>
+      <span hidden><ChevronRight /><Cog /></span>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { HelpCircle, Info, MoreHorizontal, Palette, Pencil, SendHorizontal, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, HelpCircle, Info, Lightbulb, MoreHorizontal, Palette, Pencil, SendHorizontal, SlidersHorizontal } from "lucide-react";
+import { ago, type Attention, type Data } from "../lib/data";
 import { api, streamChat } from "../api";
 import { QUESTIONS, answerLabel, type Answer } from "../onboarding";
 import { portraitUrl } from "../portraits";
@@ -11,9 +12,10 @@ const now = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "
 let seq = 0;
 const CHIPS = ["What can you do?", "What is a trigger?", "Help me plan my first automation"];
 
-export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef }: {
+export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef, outbox, clearOutbox, data, attention, go }: {
   companion: Companion; profile: ProfileResponse; onProfile: (p: ProfileResponse) => void;
   onEdit: () => void; inputRef: React.RefObject<HTMLInputElement>;
+  outbox: string | null; clearOutbox: () => void; data: Data; attention: Attention[]; go: (p: string) => void;
 }) {
   const name = companion.name;
   const onboarding = !profile.profile.onboarded;
@@ -25,6 +27,7 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
   const [help, setHelp] = useState(false);
   const [step, setStep] = useState(0);
   const [aiOk, setAiOk] = useState(true);
+  const [tab, setTab] = useState<"ava" | "activity" | "insights">("ava");
   const end = useRef<HTMLDivElement>(null);
   const loaded = useRef(false);
 
@@ -85,52 +88,75 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
     send(kind === "simpler" ? "Explain that more simply." : "Give me more detail on that.");
   }
 
+  useEffect(() => { if (outbox && !busy && !onboarding) { setTab("ava"); const t = outbox; clearOutbox(); void send(t); } /* eslint-disable-next-line */ }, [outbox]);
+
   const q = onboarding ? QUESTIONS[step] : null;
   const lastAssistant = [...msgs].reverse().find((m) => m.role === "assistant" && !m.error && m.content);
   const showChips = !onboarding && msgs.length <= 1 && !busy;
+  const active = data.workflows.filter((w) => w.status === "active").length;
+  const review = attention.length;
+  const top = attention[0];
 
   return (
     <aside className="cpanel" aria-label={`${name}, your companion`}>
       <div className="cbox">
-        <div className="chead">
-          <CompanionAvatar avatar={companion.avatar} state={state} size={104} name={name} />
-          <div style={{ minWidth: 0 }}>
-            <h2>{name}</h2>
-            <div className="role">Your operations partner</div>
-            <div className="health"><span className={`dotc ${aiOk ? "" : "warn"}`} />{aiOk ? "Ready to chat" : "Having trouble answering"}</div>
-          </div>
-          <button className="menu-btn" aria-label="Companion menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={16} /></button>
+        <div className="ctabs" role="tablist">
+          {([["ava", name], ["activity", "Activity"], ["insights", "Insights"]] as const).map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>))}
+          <button className="menu-btn" style={{ top: 0 }} aria-label="Companion menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={16} /></button>
           {menu && (
-            <div className="menu" role="menu">
-              <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><Palette size={16} />Change appearance</button>
-              <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><Pencil size={16} />Rename companion</button>
-              <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><SlidersHorizontal size={16} />Voice and personality</button>
-              <button role="menuitem" onClick={() => { setMenu(false); setHelp(!help); }}><HelpCircle size={16} />Help and support</button>
+            <div className="menu" role="menu" style={{ top: 28 }}>
+              <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><Palette size={15} />Change appearance</button>
+              <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><Pencil size={15} />Rename companion</button>
+              <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><SlidersHorizontal size={15} />Voice and personality</button>
+              <button role="menuitem" onClick={() => { setMenu(false); setHelp(!help); setTab("ava"); }}><HelpCircle size={15} />Help and support</button>
             </div>)}
         </div>
 
-        <div className="messages" role="log" aria-live="polite">
-          {help && <div className="panel" style={{ fontSize: 13 }}><b>What {name} can do today</b><br />Answer questions, explain automation words in your language, and remember how you like things explained. Building workflows from a sentence comes in the next phase.</div>}
-          {msgs.map((m) => (
-            <div key={m.id} className={`msg ${m.role}`}>
-              {m.role === "assistant" && <img className="mini" src={portraitUrl(companion.avatar.portrait)} alt="" />}
-              <div>
-                <div className="bubble">{m.content || (busy && m.role === "assistant" ? "…" : "")}</div>
-                {m.at && <span className="time">{m.at}</span>}
-                {m === lastAssistant && !busy && !onboarding && msgs.length > 2 && (
-                  <div className="tools"><button onClick={() => explain("simpler")}>Explain simpler</button><button onClick={() => explain("detail")}>Give me the details</button></div>)}
-              </div>
-            </div>))}
-          {q && !busy && <QuestionBox key={q.id} question={q} who={profile.profile.preferred_name ?? "there"} onAnswer={answer} onSkipAll={finishOnboarding} />}
-          <div ref={end} />
-        </div>
+        {tab === "activity" && (
+          <div className="messages">{data.runs.length === 0 ? <span className="muted">Nothing has run yet.</span> : data.runs.slice(0, 12).map((r) => (
+            <div key={r.id} style={{ display: "flex", gap: 8, alignItems: "center" }}><span className={`dotc ${r.status === "succeeded" ? "" : r.status === "failed" ? "bad" : "warn"}`} />
+              <span style={{ flex: 1 }}>{data.workflows.find((w) => w.id === r.workflow_id)?.name ?? "Workflow"}</span><span className="muted">{ago(r.created_at)}</span></div>))}</div>)}
+        {tab === "insights" && <div className="messages"><span className="muted">Suggestions based on how your workflows run will show up here. Planned for Phase 4.</span></div>}
 
-        {showChips && <div className="chips">{CHIPS.map((c) => <button key={c} className="chip" onClick={() => send(c)}>{c}</button>)}</div>}
-        <form className="composer" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
-          <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={onboarding ? "Answer above, or ask me something" : `Ask ${name} anything…`} aria-label={`Message ${name}`} disabled={busy} />
-          <button className="send" aria-label="Send" disabled={busy || !draft.trim()}><SendHorizontal size={18} /></button>
-        </form>
-        <div className="foot"><Info size={13} />{name} can explain and answer questions. Building workflows arrives in the next phase.</div>
+        {tab === "ava" && (<>
+          <div className="chead">
+            <CompanionAvatar avatar={companion.avatar} state={state} size={88} name={name} />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <h2>{name}</h2>
+              <div className="role">AI Operations Partner</div>
+              <div className="health"><span className={`dotc ${aiOk ? "" : "warn"}`} />{aiOk ? `Watching ${active} workflow${active === 1 ? "" : "s"}` : "Having trouble answering"}</div>
+              <div className="stats"><div><small>Healthy</small><b>{active}</b></div><div><small>Needs review</small><b>{review}</b></div></div>
+            </div>
+          </div>
+          {top && (
+            <div className="alert"><span className="ico warn"><AlertTriangle size={15} /></span>
+              <div><b>{top.title}</b><small>{top.detail}</small><div style={{ marginTop: 6 }}><button className="btn sm" onClick={() => go(top.target)}>Take a look</button></div></div></div>)}
+
+          <div className="messages" role="log" aria-live="polite">
+            {help && <div className="panel" style={{ fontSize: 12.5 }}><b>What {name} can do today</b><br />Answer questions, explain automation words in your language, and remember how you like things explained. Building workflows from a sentence comes in Phase 3.</div>}
+            {msgs.map((m) => (
+              <div key={m.id} className={`msg ${m.role}`}>
+                {m.role === "assistant" && <img className="mini" src={portraitUrl(companion.avatar.portrait)} alt="" />}
+                <div>
+                  <div className="bubble">{m.content || (busy && m.role === "assistant" ? "…" : "")}</div>
+                  {m.at && <span className="time">{m.at}</span>}
+                  {m === lastAssistant && !busy && !onboarding && msgs.length > 2 && (
+                    <div className="tools"><button onClick={() => explain("simpler")}>Explain simpler</button><button onClick={() => explain("detail")}>Give me the details</button></div>)}
+                </div>
+              </div>))}
+            {q && !busy && <QuestionBox key={q.id} question={q} who={profile.profile.preferred_name ?? "there"} onAnswer={answer} onSkipAll={finishOnboarding} />}
+            <div ref={end} />
+          </div>
+
+          {showChips && <div className="chips">{CHIPS.map((c) => <button key={c} className="chip" onClick={() => send(c)}>{c}</button>)}</div>}
+          <div className="ask-h"><Lightbulb size={14} color="#7C6CF5" />Ask {name}</div>
+          <form className="composer" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
+            <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={onboarding ? "Answer above, or ask me something" : `Ask ${name} anything…`} aria-label={`Message ${name}`} disabled={busy} />
+            <button className="send" aria-label="Send" disabled={busy || !draft.trim()}><SendHorizontal size={15} /></button>
+          </form>
+          <div className="foot"><Info size={12} />{name} can explain and answer questions. Building workflows arrives in Phase 3.</div>
+        </>)}
       </div>
     </aside>
   );
