@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     nvidia_api_key: str = ""
     nvidia_model: str = "mistralai/mistral-large-4-1t-a52b"
     nvidia_chat_model: str = ""           # fast model for conversation; empty = use NVIDIA_MODEL
+    chat_max_tokens: int = 2500          # reasoning models spend part of this thinking before they answer
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
     anthropic_model: str = "claude-haiku-5-5"
     lemeau_debug_sheets_429_count: int = 0   # test only: first N Sheets requests get a fake 429

@@ -43,10 +43,11 @@ def _delta_text(delta: dict) -> str:
 def stream_openai(http: httpx.Client, cfg: Settings, model: str, system: str, messages: list[dict]) -> Iterator[str]:
     if not cfg.nvidia_api_key:
         raise StepError("nvidia.no_key", "permission", "NVIDIA_API_KEY is not set in .env, so the companion cannot answer.")
-    body = {"model": model, "stream": True, "temperature": 0.6, "max_tokens": 600,
+    body = {"model": model, "stream": True, "temperature": 0.6, "max_tokens": cfg.chat_max_tokens,
             "messages": [{"role": "system", "content": system}, *messages]}
     sample: list[str] = []          # first raw events, kept only to explain an empty reply
     got = False
+    thought = False                 # the model sent reasoning but no answer text
     try:
         with http.stream("POST", f"{cfg.nvidia_base_url.rstrip('/')}/chat/completions",
                          headers={"Authorization": f"Bearer {cfg.nvidia_api_key}"}, json=body) as r:
@@ -70,7 +71,9 @@ def stream_openai(http: httpx.Client, cfg: Settings, model: str, system: str, me
                     if len(sample) < 3:
                         sample.append(json.dumps(ev)[:300])
                     try:
-                        piece = _delta_text(ev["choices"][0].get("delta", {}))
+                        d = ev["choices"][0].get("delta", {})
+                        piece = _delta_text(d)
+                        thought = thought or bool(d.get("reasoning_content") or d.get("reasoning"))
                     except (KeyError, IndexError, TypeError, AttributeError):
                         continue
                     if piece:
@@ -80,14 +83,15 @@ def stream_openai(http: httpx.Client, cfg: Settings, model: str, system: str, me
         raise StepError("network.unreachable", "transient", "Could not reach NVIDIA", raw={"type": type(exc).__name__}) from None
     if not got:
         log.warning("nvidia returned no text for model %s; first events: %s", model, sample)
-        raise StepError("ai.empty_reply", "unknown",
-                        f"The model {model} sent back an empty reply. Try another model in NVIDIA_CHAT_MODEL.", raw=sample)
+        why = ("It spent its whole token budget thinking. Raise CHAT_MAX_TOKENS in .env, or pick a model that does not think, in NVIDIA_CHAT_MODEL."
+               if thought else "Try another model in NVIDIA_CHAT_MODEL.")
+        raise StepError("ai.empty_reply", "unknown", f"The model {model} sent back an empty reply. {why}", raw=sample)
 
 
 def stream_anthropic(http: httpx.Client, cfg: Settings, model: str, system: str, messages: list[dict]) -> Iterator[str]:
     if not cfg.anthropic_api_key:
         raise StepError("anthropic.no_key", "permission", "ANTHROPIC_API_KEY is not set in .env, so the companion cannot answer.")
-    body = {"model": model, "max_tokens": 600, "stream": True, "system": system, "messages": messages}
+    body = {"model": model, "max_tokens": cfg.chat_max_tokens, "stream": True, "system": system, "messages": messages}
     try:
         with http.stream("POST", ANTHROPIC_URL, headers={"x-api-key": cfg.anthropic_api_key, "anthropic-version": ANTHROPIC_VERSION},
                          json=body) as r:

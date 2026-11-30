@@ -242,3 +242,23 @@ def test_old_blank_assistant_message_is_not_sent(env):
     from app.chat import normalize_history
     msgs = [{"role": "user", "content": "a"}, {"role": "assistant", "content": ""}, {"role": "user", "content": "b"}]
     assert normalize_history(msgs) == [{"role": "user", "content": "a\n\nb"}]
+
+
+def test_thinking_only_reply_explains_itself_and_budget_comes_from_config(env):
+    c, fake, cfg = env
+    h = signup(c, level="c")
+    think = "data: " + json.dumps({"choices": [{"delta": {"reasoning_content": "The user is asking"}}]}) + "\n\ndata: [DONE]\n\n"
+    fake.responses = [httpx.Response(200, content=think.encode(), headers={"content-type": "text/event-stream"})]
+    evs = events(c.post("/chat", json={"message": "hi"}, headers=h))
+    assert evs[-1][1]["code"] == "ai.empty_reply" and "CHAT_MAX_TOKENS" in evs[-1][1]["message"]
+    assert fake.requests[0]["max_tokens"] == cfg.chat_max_tokens == 2500
+
+
+def test_reasoning_text_is_never_shown(env):
+    c, fake, _ = env
+    h = signup(c, level="c")
+    ev = lambda d: "data: " + json.dumps({"choices": [{"delta": d}]}) + "\n\n"
+    body = ev({"reasoning_content": "secret thoughts"}) + ev({"content": "Answer."}) + "data: [DONE]\n\n"
+    fake.responses = [httpx.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})]
+    shown = text_of(events(c.post("/chat", json={"message": "hi"}, headers=h)))
+    assert shown == "Answer." and "secret" not in shown
