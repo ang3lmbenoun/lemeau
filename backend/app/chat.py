@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Iterator
 
 import httpx
@@ -11,6 +12,7 @@ from app.engine.errors import StepError
 from app.nodes.ai import URL as ANTHROPIC_URL, VERSION as ANTHROPIC_VERSION, _raise_for, _raise_for_openai
 from app.prompt import assemble, lint_novice, retry_note
 
+log = logging.getLogger(__name__)
 MAX_HISTORY = 20
 MAX_MESSAGE_CHARS = 4000
 FALLBACK = ("I want to explain this in plain words, but I got tangled up. "
@@ -29,26 +31,56 @@ def _sse_lines(r: httpx.Response) -> Iterator[dict]:
                 continue
 
 
+def _delta_text(delta: dict) -> str:
+    c = delta.get("content")
+    if isinstance(c, str):
+        return c
+    if isinstance(c, list):       # some providers send content as a list of parts
+        return "".join(p.get("text", "") for p in c if isinstance(p, dict))
+    return ""
+
+
 def stream_openai(http: httpx.Client, cfg: Settings, model: str, system: str, messages: list[dict]) -> Iterator[str]:
     if not cfg.nvidia_api_key:
         raise StepError("nvidia.no_key", "permission", "NVIDIA_API_KEY is not set in .env, so the companion cannot answer.")
     body = {"model": model, "stream": True, "temperature": 0.6, "max_tokens": 600,
             "messages": [{"role": "system", "content": system}, *messages]}
+    sample: list[str] = []          # first raw events, kept only to explain an empty reply
+    got = False
     try:
         with http.stream("POST", f"{cfg.nvidia_base_url.rstrip('/')}/chat/completions",
                          headers={"Authorization": f"Bearer {cfg.nvidia_api_key}"}, json=body) as r:
             if r.status_code >= 400:
                 r.read()
                 _raise_for_openai(r, "nvidia", "NVIDIA_API_KEY", "NVIDIA_CHAT_MODEL")
-            for ev in _sse_lines(r):
+            if "application/json" in r.headers.get("content-type", ""):     # provider ignored stream=true
+                r.read()
                 try:
-                    delta = ev["choices"][0].get("delta", {}).get("content")
-                except (KeyError, IndexError, TypeError):
-                    continue
-                if delta:
-                    yield delta
+                    msg = r.json()["choices"][0]["message"]
+                    text = _delta_text(msg)
+                except Exception:
+                    text = ""
+                if text:
+                    yield text
+                    return
+                sample.append(r.text[:300])
+            else:
+                for ev in _sse_lines(r):
+                    if len(sample) < 3:
+                        sample.append(json.dumps(ev)[:300])
+                    try:
+                        piece = _delta_text(ev["choices"][0].get("delta", {}))
+                    except (KeyError, IndexError, TypeError, AttributeError):
+                        continue
+                    if piece:
+                        got = True
+                        yield piece
     except httpx.TransportError as exc:
         raise StepError("network.unreachable", "transient", "Could not reach NVIDIA", raw={"type": type(exc).__name__}) from None
+    if not got:
+        log.warning("nvidia returned no text for model %s; first events: %s", model, sample)
+        raise StepError("ai.empty_reply", "unknown",
+                        f"The model {model} sent back an empty reply. Try another model in NVIDIA_CHAT_MODEL.", raw=sample)
 
 
 def stream_anthropic(http: httpx.Client, cfg: Settings, model: str, system: str, messages: list[dict]) -> Iterator[str]:

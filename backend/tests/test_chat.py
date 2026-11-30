@@ -192,3 +192,28 @@ def test_prompt_sent_matches_assembler_exactly(env):
     prof = c.get("/profile", headers=h).json()
     comp = c.get("/companion", headers=h).json()
     assert fake.requests[0]["messages"][0]["content"] == assemble(comp, prof).text
+
+
+def test_empty_reply_is_an_error_not_a_blank_message(env):
+    c, fake, _ = env
+    h = signup(c)
+    fake.responses = [httpx.Response(200, content=b'data: {"choices":[{"delta":{"role":"assistant"}}]}\n\ndata: [DONE]\n\n',
+                                     headers={"content-type": "text/event-stream"})]
+    evs = events(c.post("/chat", json={"message": "hi"}, headers=h))
+    assert evs[-1][0] == "error" and evs[-1][1]["code"] == "ai.empty_reply" and "NVIDIA_CHAT_MODEL" in evs[-1][1]["message"]
+    assert [m["role"] for m in c.get("/chat/history", headers=h).json()["messages"]] == ["user"]
+
+
+def test_provider_that_ignores_streaming_still_works(env):
+    c, fake, _ = env
+    h = signup(c, level="c")
+    fake.responses = [httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": "A trigger starts it."}}]})]
+    assert text_of(events(c.post("/chat", json={"message": "hi"}, headers=h))) == "A trigger starts it."
+
+
+def test_content_given_as_parts_is_joined(env):
+    c, fake, _ = env
+    h = signup(c, level="c")
+    body = "data: " + json.dumps({"choices": [{"delta": {"content": [{"type": "text", "text": "Hello "}, {"type": "text", "text": "Dana"}]}}]}) + "\n\ndata: [DONE]\n\n"
+    fake.responses = [httpx.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})]
+    assert text_of(events(c.post("/chat", json={"message": "hi"}, headers=h))) == "Hello Dana"
