@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, HelpCircle, Info, Lightbulb, MoreHorizontal, Palette, Pencil, SendHorizontal, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, HelpCircle, Info, MoreHorizontal, Palette, Pencil, SendHorizontal, SlidersHorizontal } from "lucide-react";
 import { ago, type Attention, type Data } from "../lib/data";
 import { api, streamChat } from "../api";
 import { QUESTIONS, answerLabel, type Answer } from "../onboarding";
@@ -103,9 +103,9 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
         <div className="ctabs" role="tablist">
           {([["ava", name], ["activity", "Activity"], ["insights", "Insights"]] as const).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>))}
-          <button className="menu-btn" style={{ top: 0 }} aria-label="Companion menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={16} /></button>
+          <button className="menu-btn" aria-label="Companion menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={16} /></button>
           {menu && (
-            <div className="menu" role="menu" style={{ top: 28 }}>
+            <div className="menu" role="menu">
               <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><Palette size={15} />Change appearance</button>
               <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><Pencil size={15} />Rename companion</button>
               <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><SlidersHorizontal size={15} />Voice and personality</button>
@@ -114,10 +114,10 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
         </div>
 
         {tab === "activity" && (
-          <div className="messages">{data.runs.length === 0 ? <span className="muted">Nothing has run yet.</span> : data.runs.slice(0, 12).map((r) => (
+          <div className="pane">{data.runs.length === 0 ? <span className="muted">Nothing has run yet.</span> : data.runs.slice(0, 12).map((r) => (
             <div key={r.id} style={{ display: "flex", gap: 8, alignItems: "center" }}><span className={`dotc ${r.status === "succeeded" ? "" : r.status === "failed" ? "bad" : "warn"}`} />
               <span style={{ flex: 1 }}>{data.workflows.find((w) => w.id === r.workflow_id)?.name ?? "Workflow"}</span><span className="muted">{ago(r.created_at)}</span></div>))}</div>)}
-        {tab === "insights" && <div className="messages"><span className="muted">Suggestions based on how your workflows run will show up here. Planned for Phase 4.</span></div>}
+        {tab === "insights" && <div className="pane"><span className="muted">Suggestions based on how your workflows run will show up here. Planned for Phase 4.</span></div>}
 
         {tab === "ava" && (<>
           <div className="chead">
@@ -131,9 +131,11 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
           </div>
           {top && (
             <div className="alert"><span className="ico warn"><AlertTriangle size={15} /></span>
-              <div><b>{top.title}</b><small>{top.detail}</small><div style={{ marginTop: 6 }}><button className="btn sm" onClick={() => go(top.target)}>Take a look</button></div></div></div>)}
+              <div><b>{top.title}</b><small>{top.detail}</small></div><button className="btn sm" onClick={() => go(top.target)}>Look</button></div>)}
 
+          <div className="chat">
           <div className="messages" role="log" aria-live="polite">
+            <span className="day">Today</span>
             {help && <div className="panel" style={{ fontSize: 12.5 }}><b>What {name} can do today</b><br />Answer questions, explain automation words in your language, and remember how you like things explained. Building workflows from a sentence comes in Phase 3.</div>}
             {msgs.map((m) => (
               <div key={m.id} className={`msg ${m.role}`}>
@@ -150,12 +152,14 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
           </div>
 
           {showChips && <div className="chips">{CHIPS.map((c) => <button key={c} className="chip" onClick={() => send(c)}>{c}</button>)}</div>}
-          <div className="ask-h"><Lightbulb size={14} color="#7C6CF5" />Ask {name}</div>
+          </div>
+          <div className="dock">
           <form className="composer" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
             <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={onboarding ? "Answer above, or ask me something" : `Ask ${name} anything…`} aria-label={`Message ${name}`} disabled={busy} />
             <button className="send" aria-label="Send" disabled={busy || !draft.trim()}><SendHorizontal size={15} /></button>
           </form>
           <div className="foot"><Info size={12} />{name} can explain and answer questions. Building workflows arrives in Phase 3.</div>
+          </div>
         </>)}
       </div>
     </aside>
