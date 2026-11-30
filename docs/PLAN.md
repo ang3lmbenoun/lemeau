@@ -26,7 +26,7 @@ Acceptance (all five must pass)
 - Revoke Google access: run ends needs_user with error_code=google.invalid_grant, never stuck in running.
 
 ## Phase 2: Companion + Profile - M
-Status 2026-11-29 (open phase): slice 1 done (migration 0004, login with sessions, companion + profile API, 158 tests passing). Next: prompt assembler + snapshot tests, then chat endpoint, then web app (needs Ava portraits in design/).
+Status 2026-11-29 (open phase): slice 1 done (migration 0004, login with sessions, companion + profile API, 158 tests passing). Slice 2 done (prompt assembler, snapshot tests, plain-language lint). Slice 3 done (POST /chat streaming over SSE, history, novice replies linted before display, 181 tests). Portraits ava_01, f_02, f_03, m_01, m_02, m_03 are in Design/. Next: live check of chat on NVIDIA, then the web app (slice 4).
 1. Companion builder UI (look parts, name, tone) saved to companions.
 2. Onboarding conversation (9 questions) into user_profiles, known_terms.
 3. Prompt assembler with snapshot tests.
