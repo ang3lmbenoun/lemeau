@@ -36,3 +36,8 @@ export interface Proposal {
   needs: { path: string; question: string }[]; problems: string[];
   issues: { code: string; path: string; message: string; severity: string }[];
 }
+
+export interface RehearsalReport {
+  id?: string; status: "running" | "passed" | "failed"; headline: string;
+  items: { step: string; ok: boolean; text: string }[]; problems?: string[]; checked?: number; nothing_sent?: boolean;
+}

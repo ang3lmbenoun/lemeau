@@ -86,3 +86,27 @@ describe("Build screen", () => {
     expect(screen.getByText("nosuchstep is not a step")).toBeTruthy();
   });
 });
+
+import { Rehearsal } from "../components/Rehearsal";
+describe("Rehearsal", () => {
+  it("shows the plain result and offers Turn it on only after a pass", async () => {
+    vi.spyOn(api, "rehearse").mockResolvedValue({ rehearsal_id: "r" });
+    vi.spyOn(api, "rehearsal").mockResolvedValue({ status: "passed", headline: "Last rehearsal passed", items: [{ step: "s", ok: true, text: "2 rows would be added to your sheet" }] });
+    const on = vi.spyOn(api, "activate").mockResolvedValue({ id: "w", status: "active" });
+    render(<Rehearsal id="w" name="Ava" />);
+    fireEvent.click(screen.getByText(/Rehearse \(nothing is sent\)/));
+    await waitFor(() => screen.getByText("Last rehearsal passed"), { timeout: 4000 });
+    expect(screen.getByText(/2 rows would be added/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Turn it on"));
+    await waitFor(() => expect(on).toHaveBeenCalledWith("w"));
+    await waitFor(() => screen.getByText(/It's on/));
+  });
+  it("does not offer Turn it on after a failed rehearsal", async () => {
+    vi.spyOn(api, "rehearse").mockResolvedValue({ rehearsal_id: "r" });
+    vi.spyOn(api, "rehearsal").mockResolvedValue({ status: "failed", headline: "The rehearsal found problems", items: [{ step: "s", ok: false, text: "0 Slack messages would be posted" }] });
+    render(<Rehearsal id="w" name="Ava" />);
+    fireEvent.click(screen.getByText(/Rehearse \(nothing is sent\)/));
+    await waitFor(() => screen.getByText("The rehearsal found problems"), { timeout: 4000 });
+    expect(screen.queryByText("Turn it on")).toBeNull();
+  });
+});

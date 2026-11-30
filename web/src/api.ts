@@ -1,5 +1,5 @@
 import { SSEParser, type SSEEvent } from "./sse";
-import type { ChatMessage, Companion, Credential, NodeEntry, ProfileResponse, ProfileUpdate, Proposal, RunRow, WorkflowDetail, WorkflowRow } from "./types";
+import type { ChatMessage, Companion, Credential, NodeEntry, ProfileResponse, ProfileUpdate, Proposal, RehearsalReport, RunRow, WorkflowDetail, WorkflowRow } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -38,6 +38,9 @@ export const api = {
   workflow: (id: string) => call<WorkflowDetail>(`/workflows/${id}`),
   nodes: () => call<NodeEntry[]>("/nodes"),
   propose: (message: string) => call<Proposal>("/brain/propose", { method: "POST", body: body({ message }) }),
+  rehearse: (id: string) => call<{ rehearsal_id: string }>(`/workflows/${id}/rehearse`, { method: "POST", body: body({}) }),
+  rehearsal: (id: string) => call<RehearsalReport>(`/workflows/${id}/rehearsal`),
+  activate: (id: string) => call<{ id: string; status: string }>(`/workflows/${id}/activate`, { method: "POST" }),
   createWorkflow: (spec: unknown) => call<{ id: string; status: string }>("/workflows", { method: "POST", body: body(spec) }),
 };
 

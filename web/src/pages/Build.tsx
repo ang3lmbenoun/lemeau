@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, Sparkles, TriangleAlert } from "lucide-react";
 import { ApiError, api } from "../api";
 import { FlowGraph } from "../components/FlowGraph";
+import { Rehearsal } from "../components/Rehearsal";
 import { applyAnswers } from "../lib/spec";
 import type { Proposal } from "../types";
 
@@ -65,9 +66,10 @@ export function Build({ name, open, go }: { name: string; open: (id: string) => 
           <aside className="panel build-q" aria-label="Questions">
             {saved ? (
               <div><b style={{ color: "var(--ink)", display: "flex", gap: 7, alignItems: "center" }}><CheckCircle2 size={16} color="var(--ok)" />Saved as a draft</b>
-                <p style={{ margin: "6px 0 10px" }}>It's not running. Next comes a rehearsal that shows what it would do without sending anything.</p>
-                <button className="btn primary" onClick={() => open(saved)}>Open workflow</button>{" "}
-                <button className="btn" onClick={() => go("connections")}>Check connections</button></div>
+                <p style={{ margin: "6px 0 10px" }}>It's not running. Rehearse it to see what it would do. Nothing is sent.</p>
+                <button className="btn" onClick={() => open(saved)}>Open workflow</button>{" "}
+                <button className="btn" onClick={() => go("connections")}>Check connections</button>
+                <Rehearsal id={saved} name={name} /></div>
             ) : (<>
               <b style={{ color: "var(--ink)" }}>{p.needs.length === 0 ? "Nothing else needed" : `${name} needs ${p.needs.length} ${p.needs.length === 1 ? "answer" : "answers"}`}</b>
               {p.needs.map((n) => (
