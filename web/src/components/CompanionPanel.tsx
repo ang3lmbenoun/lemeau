@@ -31,7 +31,6 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
   const [tab, setTab] = useState<"ava" | "activity" | "insights">("ava");
   const log = useRef<HTMLDivElement>(null);
   const [pin, setPin] = useState<boolean | null>(null);
-  const [all, setAll] = useState(false);
   const [cleared, setCleared] = useState(0);
   const loaded = useRef(false);
 
@@ -39,7 +38,7 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
   // Scroll only the message list. scrollIntoView would also scroll the panel and push the header out of sight.
   const expanded = pin ?? msgs.length <= 1;
   const shown = msgs.slice(cleared);
-  const hidden = all ? 0 : Math.max(0, shown.length - 4);
+  const hidden = 0;
   const visible = shown.slice(hidden);
   useEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [msgs, step, tab, expanded]);
 
@@ -113,7 +112,7 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
           {([["ava", name], ["activity", "Activity"], ["insights", "Insights"]] as const).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>))}
           <div className="ctools">
-            <button aria-label="Start a fresh view" title="Clear the view (history is kept)" onClick={() => { setCleared(msgs.length); setAll(false); }}><SquarePen size={16} /></button>
+            <button aria-label="Start a fresh view" title="Clear the view (history is kept)" onClick={() => { setCleared(msgs.length); }}><SquarePen size={16} /></button>
             <button aria-label={`Move ${name} to the ${side === "right" ? "left" : "right"}`} title={`Move to the ${side === "right" ? "left" : "right"}`} onClick={onSide}>{side === "right" ? <PanelLeft size={16} /> : <PanelRight size={16} />}</button>
             <button aria-label="Companion menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={16} /></button>
             <button aria-label={`Hide ${name}`} title="Hide (Ctrl+J)" onClick={onHide}><X size={16} /></button>
@@ -152,7 +151,6 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
           <div className="messages" role="log" aria-live="polite" ref={log}>
             <span className="day">Today</span>
             {help && <div className="panel" style={{ fontSize: 12.5 }}><b>What {name} can do today</b><br />Answer questions, explain automation words in your language, and remember how you like things explained. Building workflows from a sentence comes in Phase 3.</div>}
-            {hidden > 0 && <button className="earlier" onClick={() => setAll(true)}>Show {hidden} earlier message{hidden === 1 ? "" : "s"}</button>}
             {visible.map((m) => (
               <div key={m.id} className={`msg ${m.role}`}>
                 {m.role === "assistant" && <img className="mini" src={portraitUrl(companion.avatar.portrait)} alt="" />}
