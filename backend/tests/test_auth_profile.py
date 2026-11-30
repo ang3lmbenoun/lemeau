@@ -148,6 +148,16 @@ def test_users_cannot_see_each_other(client):
     assert c.get("/companion", headers=b).status_code == 404
 
 
+def test_onboarded_flag_defaults_false_and_sticks(client):
+    c, _ = client
+    h = bearer(register(c))
+    assert c.get("/profile", headers=h).json()["profile"]["onboarded"] is False
+    r = c.patch("/profile", headers=h, json={"onboarded": True}).json()
+    assert r["profile"]["onboarded"] is True
+    r = c.patch("/profile", headers=h, json={"preferred_name": "Dana"}).json()      # other patches keep it
+    assert r["profile"]["onboarded"] is True and r["profile"]["preferred_name"] == "Dana"
+
+
 def test_profile_survives_logout_and_new_login(client):
     c, _ = client
     r = register(c)

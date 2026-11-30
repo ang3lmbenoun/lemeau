@@ -35,6 +35,7 @@ class Profile(BaseModel):
     first_goal: str | None = Field(None, max_length=200)
     send_policy: Literal["ask_always", "ask_first_time", "never_ask"] = "ask_always"
     explain_depth: Literal["short", "steps", "full"] = "short"
+    onboarded: bool = False
     signals: Signals = Field(default_factory=Signals)
 
     @field_validator("preferred_name", "work_summary", "domain", "first_goal")
@@ -59,6 +60,7 @@ class ProfileUpdate(BaseModel):
     first_goal: str | None = Field(None, max_length=200)
     send_policy: Literal["ask_always", "ask_first_time", "never_ask"] | None = None
     explain_depth: Literal["short", "steps", "full"] | None = None
+    onboarded: bool | None = None
     scenario_answer: Literal["a", "b", "c"] | None = None
     tech_level_declared: TechLevel | None = None
     known_terms: list[Annotated[str, StringConstraints(max_length=40)]] | None = Field(None, max_length=200)

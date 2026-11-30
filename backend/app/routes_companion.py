@@ -37,7 +37,7 @@ def patch_profile(body: ProfileUpdate, user_id: UUID = Depends(current_user), db
     cur = load_profile(db, user_id)
     sent = body.model_fields_set
     merged = dict(cur["profile"])
-    for key in ("preferred_name", "work_summary", "domain", "pain_points", "tools", "first_goal", "send_policy", "explain_depth"):
+    for key in ("preferred_name", "work_summary", "domain", "pain_points", "tools", "first_goal", "send_policy", "explain_depth", "onboarded"):
         if key in sent:
             merged[key] = getattr(body, key)
     try:

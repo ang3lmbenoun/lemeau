@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { HelpCircle, Info, MoreHorizontal, Palette, Pencil, SendHorizontal, SlidersHorizontal } from "lucide-react";
+import { api, streamChat } from "../api";
+import { QUESTIONS, answerLabel, type Answer } from "../onboarding";
+import { portraitUrl } from "../portraits";
+import type { ChatMessage, Companion, CompanionState, ProfileResponse } from "../types";
+import { CompanionAvatar } from "./CompanionAvatar";
+
+interface Msg extends ChatMessage { id: number; at: string; error?: boolean }
+const now = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+let seq = 0;
+const CHIPS = ["What can you do?", "What is a trigger?", "Help me plan my first automation"];
+
+export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef }: {
+  companion: Companion; profile: ProfileResponse; onProfile: (p: ProfileResponse) => void;
+  onEdit: () => void; inputRef: React.RefObject<HTMLInputElement>;
+}) {
+  const name = companion.name;
+  const onboarding = !profile.profile.onboarded;
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [state, setState] = useState<CompanionState>("idle");
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [step, setStep] = useState(0);
+  const [aiOk, setAiOk] = useState(true);
+  const end = useRef<HTMLDivElement>(null);
+  const loaded = useRef(false);
+
+  const push = useCallback((m: Omit<Msg, "id" | "at">) => setMsgs((x) => [...x, { ...m, id: ++seq, at: now() }]), []);
+  useEffect(() => { end.current?.scrollIntoView?.({ behavior: "smooth", block: "end" }); }, [msgs, step]);
+
+  // history, then the greeting or the first onboarding question
+  useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    api.history().then(({ messages }) => {
+      if (messages.length) setMsgs(messages.map((m) => ({ ...m, id: ++seq, at: "" })));
+      else push({ role: "assistant", content: onboarding ? `Hi, I'm ${name}. I'll ask a few quick questions so I can explain things your way. You can skip any of them.` : `Hi ${profile.profile.preferred_name ?? "there"}. What would you like to work on?` });
+    }).catch(() => push({ role: "assistant", content: `Hi, I'm ${name}.` }));
+  }, [name, onboarding, profile.profile.preferred_name, push]);
+
+  useEffect(() => { if (state === "worried") { const t = setTimeout(() => setState("idle"), 6000); return () => clearTimeout(t); } }, [state]);
+
+  async function send(text: string) {
+    const t = text.trim();
+    if (!t || busy) return;
+    setBusy(true); setDraft(""); setState("thinking");
+    push({ role: "user", content: t });
+    const id = ++seq;
+    setMsgs((x) => [...x, { id, role: "assistant", content: "", at: now() }]);
+    const patch = (fn: (m: Msg) => Msg) => setMsgs((x) => x.map((m) => (m.id === id ? fn(m) : m)));
+    try {
+      await streamChat(t, (e) => {
+        if (e.event === "token") patch((m) => ({ ...m, content: m.content + e.data.text }));
+        if (e.event === "done") { setState("idle"); setAiOk(true); }
+        if (e.event === "error") { patch((m) => ({ ...m, content: `I couldn't answer just now. ${e.data.message}`, error: true })); setState("worried"); setAiOk(false); }
+      });
+    } catch (err: any) {
+      patch((m) => ({ ...m, content: `I couldn't reach the server. ${err?.message ?? ""}`, error: true })); setState("worried"); setAiOk(false);
+    } finally { setBusy(false); }
+  }
+
+  async function answer(a: Answer | null) {
+    const q = QUESTIONS[step];
+    if (a !== null && (Array.isArray(a) ? a.length : a.trim())) {
+      push({ role: "user", content: answerLabel(q, a) });
+      try { onProfile(await api.patchProfile(q.toUpdate(a))); } catch { /* the next patch retries the same fields */ }
+    } else push({ role: "user", content: "Skip" });
+    const next = step + 1;
+    if (next < QUESTIONS.length) { setStep(next); return; }
+    await finishOnboarding();
+  }
+
+  async function finishOnboarding() {
+    try { onProfile(await api.patchProfile({ onboarded: true })); } catch { /* shown again next time */ }
+    setState("celebrating"); setTimeout(() => setState("idle"), 4500);
+    const n = profile.profile.preferred_name;
+    push({ role: "assistant", content: `All set${n ? `, ${n}` : ""}. Ask me anything, or tell me the first thing you'd like off your plate.` });
+  }
+
+  async function explain(kind: "simpler" | "detail") {
+    try { onProfile(await api.patchProfile({ explain_depth: kind === "simpler" ? "short" : "full" })); } catch { /* ignore */ }
+    send(kind === "simpler" ? "Explain that more simply." : "Give me more detail on that.");
+  }
+
+  const q = onboarding ? QUESTIONS[step] : null;
+  const lastAssistant = [...msgs].reverse().find((m) => m.role === "assistant" && !m.error && m.content);
+  const showChips = !onboarding && msgs.length <= 1 && !busy;
+
+  return (
+    <aside className="cpanel" aria-label={`${name}, your companion`}>
+      <div className="cbox">
+        <div className="chead">
+          <CompanionAvatar avatar={companion.avatar} state={state} size={104} name={name} />
+          <div style={{ minWidth: 0 }}>
+            <h2>{name}</h2>
+            <div className="role">Your operations partner</div>
+            <div className="health"><span className={`dotc ${aiOk ? "" : "warn"}`} />{aiOk ? "Ready to chat" : "Having trouble answering"}</div>
+          </div>
+          <button className="menu-btn" aria-label="Companion menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={16} /></button>
+          {menu && (
+            <div className="menu" role="menu">
+              <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><Palette size={16} />Change appearance</button>
+              <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><Pencil size={16} />Rename companion</button>
+              <button role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><SlidersHorizontal size={16} />Voice and personality</button>
+              <button role="menuitem" onClick={() => { setMenu(false); setHelp(!help); }}><HelpCircle size={16} />Help and support</button>
+            </div>)}
+        </div>
+
+        <div className="messages" role="log" aria-live="polite">
+          {help && <div className="panel" style={{ fontSize: 13 }}><b>What {name} can do today</b><br />Answer questions, explain automation words in your language, and remember how you like things explained. Building workflows from a sentence comes in the next phase.</div>}
+          {msgs.map((m) => (
+            <div key={m.id} className={`msg ${m.role}`}>
+              {m.role === "assistant" && <img className="mini" src={portraitUrl(companion.avatar.portrait)} alt="" />}
+              <div>
+                <div className="bubble">{m.content || (busy && m.role === "assistant" ? "…" : "")}</div>
+                {m.at && <span className="time">{m.at}</span>}
+                {m === lastAssistant && !busy && !onboarding && msgs.length > 2 && (
+                  <div className="tools"><button onClick={() => explain("simpler")}>Explain simpler</button><button onClick={() => explain("detail")}>Give me the details</button></div>)}
+              </div>
+            </div>))}
+          {q && !busy && <QuestionBox key={q.id} question={q} who={profile.profile.preferred_name ?? "there"} onAnswer={answer} onSkipAll={finishOnboarding} />}
+          <div ref={end} />
+        </div>
+
+        {showChips && <div className="chips">{CHIPS.map((c) => <button key={c} className="chip" onClick={() => send(c)}>{c}</button>)}</div>}
+        <form className="composer" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
+          <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={onboarding ? "Answer above, or ask me something" : `Ask ${name} anything…`} aria-label={`Message ${name}`} disabled={busy} />
+          <button className="send" aria-label="Send" disabled={busy || !draft.trim()}><SendHorizontal size={18} /></button>
+        </form>
+        <div className="foot"><Info size={13} />{name} can explain and answer questions. Building workflows arrives in the next phase.</div>
+      </div>
+    </aside>
+  );
+}
+
+function QuestionBox({ question: q, who, onAnswer, onSkipAll }: { question: (typeof QUESTIONS)[number]; who: string; onAnswer: (a: Answer | null) => void; onSkipAll: () => void }) {
+  const [text, setText] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [other, setOther] = useState("");
+  const toggle = (v: string) => setPicked((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]));
+  return (
+    <div className="msg">
+      <div className="ask-box" role="group" aria-label={q.ask(who)}>
+        <div style={{ color: "var(--ink)" }}>{q.ask(who)}</div>
+        {q.kind === "text" && (
+          <form className="row2" onSubmit={(e) => { e.preventDefault(); onAnswer(text); }}>
+            <input type="text" autoFocus value={text} onChange={(e) => setText(e.target.value)} aria-label="Your answer" />
+            <button className="btn primary" disabled={!text.trim()}>Next</button></form>)}
+        {q.kind === "choice" && <div className="opts">{q.options!.map((o) => <button key={o.value} className="chip" onClick={() => onAnswer(o.value)}>{o.label}</button>)}</div>}
+        {q.kind === "multi" && (<>
+          <div className="opts">{q.options!.map((o) => <button key={o.value} className="chip" aria-pressed={picked.includes(o.value)} onClick={() => toggle(o.value)}>{o.label}</button>)}</div>
+          {q.allowOther && <input type="text" placeholder="Anything else? Separate with commas" value={other} onChange={(e) => setOther(e.target.value)} style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "8px 10px" }} />}
+          <div className="row2"><button className="btn primary" onClick={() => onAnswer([...picked, ...other.split(",").map((x) => x.trim()).filter(Boolean)])}>Next</button></div></>)}
+        <div className="row2" style={{ justifyContent: "space-between" }}>
+          <button className="btn link" onClick={() => onAnswer(null)}>Skip</button>
+          <button className="btn link" onClick={onSkipAll}>Skip the rest</button>
+        </div>
+      </div></div>
+  );
+}

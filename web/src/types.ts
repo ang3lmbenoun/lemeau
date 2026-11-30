@@ -1,0 +1,23 @@
+export type Tone = "coach" | "direct" | "teacher";
+export type CompanionState = "idle" | "thinking" | "pointing" | "worried" | "celebrating";
+export type SendPolicy = "ask_always" | "ask_first_time" | "never_ask";
+export type ExplainDepth = "short" | "steps" | "full";
+
+export interface Avatar { portrait: string; accent?: string }
+export interface Companion { id?: string; name: string; tone: Tone; tone_notes: string | null; avatar: Avatar }
+export interface Profile {
+  preferred_name: string | null; work_summary: string | null; domain: string | null;
+  pain_points: string[]; tools: string[]; first_goal: string | null;
+  send_policy: SendPolicy; explain_depth: ExplainDepth; onboarded: boolean;
+}
+export interface ProfileResponse {
+  profile: Profile; tech_level_declared: string | null; tech_level_observed: string | null;
+  tech_level_effective: string; known_terms: string[]; version: number;
+}
+export type ProfileUpdate = Partial<Omit<Profile, "domain">> & {
+  scenario_answer?: "a" | "b" | "c"; known_terms?: string[];
+};
+export interface Credential { ref: string; provider: string; account_label: string; status: string; expires_at: string | null }
+export interface WorkflowRow { id: string; name: string; status: string; created_at: string }
+export interface RunRow { id: string; workflow_id: string; status: string; error_code: string | null; created_at: string }
+export interface ChatMessage { role: "user" | "assistant"; content: string }

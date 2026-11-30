@@ -1,0 +1,53 @@
+import { SSEParser, type SSEEvent } from "./sse";
+import type { ChatMessage, Companion, Credential, ProfileResponse, ProfileUpdate, RunRow, WorkflowRow } from "./types";
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string) { super(message); }
+}
+
+async function toError(r: Response): Promise<ApiError> {
+  let body: any = {};
+  try { body = await r.json(); } catch { /* not json */ }
+  const d = body?.detail ?? body;
+  if (Array.isArray(d)) return new ApiError(r.status, "invalid", d.map((x: any) => x.msg).join("; "));
+  return new ApiError(r.status, d?.code ?? `http.${r.status}`, d?.message ?? "Something went wrong.");
+}
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const r = await fetch(`/api${path}`, { credentials: "same-origin", headers: { "Content-Type": "application/json" }, ...init });
+  if (!r.ok) throw await toError(r);
+  return r.json() as Promise<T>;
+}
+const body = (v: unknown) => JSON.stringify(v);
+
+export const api = {
+  me: () => call<{ id: string; email: string }>("/auth/me"),
+  login: (email: string, password: string) => call<{ user: { id: string; email: string } }>("/auth/login", { method: "POST", body: body({ email, password }) }),
+  register: (email: string, password: string) => call<{ user: { id: string; email: string } }>("/auth/register", { method: "POST", body: body({ email, password }) }),
+  logout: () => call<{ ok: boolean }>("/auth/logout", { method: "POST" }),
+  getCompanion: () => call<Companion>("/companion"),
+  putCompanion: (c: Companion) => call<Companion>("/companion", { method: "PUT", body: body({ name: c.name, tone: c.tone, tone_notes: c.tone_notes, avatar: c.avatar }) }),
+  getProfile: () => call<ProfileResponse>("/profile"),
+  patchProfile: (u: ProfileUpdate) => call<ProfileResponse>("/profile", { method: "PATCH", body: body(u) }),
+  history: () => call<{ messages: ChatMessage[] }>("/chat/history"),
+  credentials: () => call<Credential[]>("/credentials"),
+  workflows: () => call<WorkflowRow[]>("/workflows"),
+  runs: () => call<RunRow[]>("/runs"),
+};
+
+/** Sends one chat message and reports each server event. Resolves when the stream ends. */
+export async function streamChat(message: string, onEvent: (e: SSEEvent) => void, signal?: AbortSignal): Promise<void> {
+  const r = await fetch("/api/chat", {
+    method: "POST", credentials: "same-origin", signal,
+    headers: { "Content-Type": "application/json" }, body: body({ message }),
+  });
+  if (!r.ok || !r.body) throw await toError(r);
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  const parser = new SSEParser();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parser.push(dec.decode(value, { stream: true })).forEach(onEvent);
+  }
+}
