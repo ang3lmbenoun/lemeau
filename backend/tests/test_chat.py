@@ -287,3 +287,15 @@ def test_gemini_without_key_says_which_variable_to_set(env):
     hdr = signup(c, level="c")
     evs = events(c.post("/chat", json={"message": "hi"}, headers=hdr))
     assert evs[-1][1]["code"] == "gemini.no_key" and not fake.requests
+
+
+def test_new_thread_starts_clean_and_threads_are_listed(env):
+    c, fake, _ = env
+    h = signup(c, level="c")
+    fake.responses = [openai_sse("one"), openai_sse("two")]
+    c.post("/chat", json={"message": "first chat"}, headers=h)
+    c.post("/chat", json={"message": "second chat", "thread_id": "t2"}, headers=h)
+    assert [m["content"] for m in fake.requests[1]["messages"] if m["role"] == "user"] == ["second chat"]
+    assert len(c.get("/chat/history?thread_id=t2", headers=h).json()["messages"]) == 2
+    ts = c.get("/chat/threads", headers=h).json()["threads"]
+    assert {t["id"]: t["title"] for t in ts} == {"main": "first chat", "t2": "second chat"}

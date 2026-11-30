@@ -101,6 +101,19 @@ def chat(body: ChatIn, user_id: UUID = Depends(current_user), db: Engine = Depen
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+@router.get("/threads")
+def threads(user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
+    """One row per past chat, newest first. The title is the first thing the user said."""
+    with db.connect() as c:
+        rows = c.execute(text(
+            "SELECT thread_id, MAX(created_at) AS last_at, COUNT(*) AS n, "
+            "(array_agg(content ORDER BY created_at) FILTER (WHERE role='user'))[1] AS first_msg "
+            "FROM messages WHERE user_id=:u AND role IN ('user','assistant') "
+            "GROUP BY thread_id ORDER BY MAX(created_at) DESC LIMIT 50"), {"u": user_id}).all()
+    return {"threads": [{"id": r.thread_id, "title": (r.first_msg or "New chat")[:60], "last_at": r.last_at.isoformat(), "count": r.n}
+                        for r in rows]}
+
+
 @router.get("/history")
 def history(thread_id: str = "main", limit: int = 50, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
     return {"messages": _history(db, user_id, thread_id, min(max(limit, 1), 200))}

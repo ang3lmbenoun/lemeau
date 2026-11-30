@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronUp, HelpCircle, Info, MoreHorizontal, Palette, PanelLeft, PanelRight, Pencil, SendHorizontal, SquarePen, SlidersHorizontal, X } from "lucide-react";
+import { AlertTriangle, History, ChevronDown, ChevronUp, HelpCircle, Info, MoreHorizontal, Palette, PanelLeft, PanelRight, Pencil, SendHorizontal, SquarePen, SlidersHorizontal, X } from "lucide-react";
 import { ago, type Attention, type Data } from "../lib/data";
 import { api, streamChat } from "../api";
 import { QUESTIONS, answerLabel, type Answer } from "../onboarding";
@@ -33,6 +33,16 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
   const [pin, setPin] = useState<boolean | null>(null);
   const [cleared, setCleared] = useState(0);
   const loaded = useRef(false);
+  const [thread, setThread] = useState(() => { try { return localStorage.getItem("lemeau.thread") || "main"; } catch { return "main"; } });
+  const [past, setPast] = useState<{ id: string; title: string; last_at: string }[] | null>(null);
+  const greeting = onboarding ? `Hi, I'm ${name}. I'll ask a few quick questions so I can explain things your way. You can skip any of them.` : `Hi ${profile.profile.preferred_name ?? "there"}. What would you like to work on?`;
+  const openThread = (id: string) => {
+    if (id === thread) { setPast(null); return; }
+    try { localStorage.setItem("lemeau.thread", id); } catch { /* ignore */ }
+    setThread(id); setCleared(0); setPast(null); setMsgs([]); loaded.current = false;
+  };
+  const newChat = () => { if (!busy) openThread("t" + Date.now().toString(36)); };
+  const showPast = async () => { if (past) { setPast(null); return; } try { setPast((await api.threads()).threads); } catch { setPast([]); } };
 
   const push = useCallback((m: Omit<Msg, "id" | "at">) => setMsgs((x) => [...x, { ...m, id: ++seq, at: now() }]), []);
   // Scroll only the message list. scrollIntoView would also scroll the panel and push the header out of sight.
@@ -42,15 +52,15 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
   const visible = shown.slice(hidden);
   useEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [msgs, step, tab, expanded]);
 
-  // history, then the greeting or the first onboarding question
+  // this chat's history, or the greeting for an empty one
   useEffect(() => {
     if (loaded.current) return;
     loaded.current = true;
-    api.history().then(({ messages }) => {
+    api.history(thread).then(({ messages }) => {
       if (messages.length) setMsgs(messages.map((m) => ({ ...m, id: ++seq, at: "" })));
-      else push({ role: "assistant", content: onboarding ? `Hi, I'm ${name}. I'll ask a few quick questions so I can explain things your way. You can skip any of them.` : `Hi ${profile.profile.preferred_name ?? "there"}. What would you like to work on?` });
+      else push({ role: "assistant", content: greeting });
     }).catch(() => push({ role: "assistant", content: `Hi, I'm ${name}.` }));
-  }, [name, onboarding, profile.profile.preferred_name, push]);
+  }, [thread, name, greeting, push]);
 
   useEffect(() => { if (state === "worried") { const t = setTimeout(() => setState("idle"), 6000); return () => clearTimeout(t); } }, [state]);
 
@@ -67,7 +77,7 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
         if (e.event === "token") patch((m) => ({ ...m, content: m.content + e.data.text }));
         if (e.event === "done") { setState("idle"); setAiOk(true); }
         if (e.event === "error") { patch((m) => ({ ...m, content: `I couldn't answer just now. ${e.data.message}`, error: true })); setState("worried"); setAiOk(false); }
-      });
+      }, thread);
     } catch (err: any) {
       patch((m) => ({ ...m, content: `I couldn't reach the server. ${err?.message ?? ""}`, error: true })); setState("worried"); setAiOk(false);
     } finally { setBusy(false); }
@@ -112,7 +122,8 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
           {([["ava", name], ["activity", "Activity"], ["insights", "Insights"]] as const).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>))}
           <div className="ctools">
-            <button aria-label="Start a fresh view" title="Clear the view (history is kept)" onClick={() => { setCleared(msgs.length); }}><SquarePen size={16} /></button>
+            <button aria-label="New chat" title="New chat" onClick={newChat}><SquarePen size={16} /></button>
+            <button aria-label="Past chats" title="Past chats" aria-expanded={!!past} onClick={showPast}><History size={16} /></button>
             <button aria-label={`Move ${name} to the ${side === "right" ? "left" : "right"}`} title={`Move to the ${side === "right" ? "left" : "right"}`} onClick={onSide}>{side === "right" ? <PanelLeft size={16} /> : <PanelRight size={16} />}</button>
             <button aria-label="Companion menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={16} /></button>
             <button aria-label={`Hide ${name}`} title="Hide (Ctrl+J)" onClick={onHide}><X size={16} /></button>
@@ -149,6 +160,14 @@ export function CompanionPanel({ companion, profile, onProfile, onEdit, inputRef
 
           <div className="chat">
           <div className="messages" role="log" aria-live="polite" ref={log}>
+            {past && (
+              <div className="panel" style={{ fontSize: 12.5, display: "grid", gap: 4 }}>
+                <b>Past chats</b>
+                {past.length === 0 && <span className="muted">No earlier chats yet.</span>}
+                {past.map((t) => (
+                  <button key={t.id} className="btn link" style={{ textAlign: "left" }} aria-current={t.id === thread} onClick={() => openThread(t.id)}>
+                    {t.title} <span className="muted">· {ago(t.last_at)}</span></button>))}
+              </div>)}
             <span className="day">Today</span>
             {help && <div className="panel" style={{ fontSize: 12.5 }}><b>What {name} can do today</b><br />Answer questions, explain automation words in your language, and remember how you like things explained. Building workflows from a sentence comes in Phase 3.</div>}
             {visible.map((m) => (

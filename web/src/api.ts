@@ -27,10 +27,11 @@ export const api = {
   register: (email: string, password: string) => call<{ user: { id: string; email: string } }>("/auth/register", { method: "POST", body: body({ email, password }) }),
   logout: () => call<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   getCompanion: () => call<Companion>("/companion"),
-  putCompanion: (c: Companion) => call<Companion>("/companion", { method: "PUT", body: body({ name: c.name, tone: c.tone, tone_notes: c.tone_notes, avatar: c.avatar }) }),
+  putCompanion: (c: Companion) => call<Companion>("/companion", { method: "PUT", body: body({ name: c.name, tone: c.tone, emoji: c.emoji, generation: c.generation, tone_notes: c.tone_notes, avatar: c.avatar }) }),
   getProfile: () => call<ProfileResponse>("/profile"),
   patchProfile: (u: ProfileUpdate) => call<ProfileResponse>("/profile", { method: "PATCH", body: body(u) }),
-  history: () => call<{ messages: ChatMessage[] }>("/chat/history"),
+  history: (thread = "main") => call<{ messages: ChatMessage[] }>(`/chat/history?thread_id=${encodeURIComponent(thread)}`),
+  threads: () => call<{ threads: { id: string; title: string; last_at: string; count: number }[] }>("/chat/threads"),
   credentials: () => call<Credential[]>("/credentials"),
   workflows: () => call<WorkflowRow[]>("/workflows"),
   runs: () => call<RunRow[]>("/runs"),
@@ -41,10 +42,10 @@ export const api = {
 };
 
 /** Sends one chat message and reports each server event. Resolves when the stream ends. */
-export async function streamChat(message: string, onEvent: (e: SSEEvent) => void, signal?: AbortSignal): Promise<void> {
+export async function streamChat(message: string, onEvent: (e: SSEEvent) => void, thread = "main", signal?: AbortSignal): Promise<void> {
   const r = await fetch("/api/chat", {
     method: "POST", credentials: "same-origin", signal,
-    headers: { "Content-Type": "application/json" }, body: body({ message }),
+    headers: { "Content-Type": "application/json" }, body: body({ message, thread_id: thread }),
   });
   if (!r.ok || !r.body) throw await toError(r);
   const reader = r.body.getReader();
