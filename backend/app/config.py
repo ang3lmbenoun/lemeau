@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     lemeau_debug_force_refresh_in_steps: bool = False   # test only: every Google step fetches a fresh token (revoked grants fail at once)
     lemeau_debug_before_step_delay_s: float = 0   # test only: pause before each step runs
     lemeau_debug_step_delay_s: float = 0   # test only: seconds to pause after each step runs, before its result is saved
+    lemeau_allow_signup: bool = True      # local dev: anyone who can reach the API may register; set false once your account exists
+    lemeau_session_days: int = 30
+    lemeau_cookie_secure: bool = False    # set true when served over HTTPS (Render)
     google_testing_mode: bool = True      # Testing status: refresh tokens expire after 7 days
 
     @property

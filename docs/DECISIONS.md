@@ -44,3 +44,12 @@
 - ai.extract: Anthropic Messages API through httpx, answer forced through one tool whose schema is the workflow's `schema`; email text is wrapped as untrusted data, truncated to 4000 chars, and the result is validated (types, enum members) before use. Bad output gets one retry, then the step's on_error policy (workflow #1 uses continue_with_defaults). Key comes from ANTHROPIC_API_KEY in .env; a bad key or empty credit balance stops the run as needs_user. "claude-haiku" in a spec resolves to ANTHROPIC_MODEL (default claude-haiku-5-5). `cache_key` is accepted but unused: finished steps are never re-run, so there is nothing to cache yet.
 - Slack text is escaped (& < >) and link_names is off, so text built from emails cannot ping @channel or mention people.
 - AI providers: ai.extract runs through Anthropic or any OpenAI-style endpoint, chosen by AI_PROVIDER (anthropic | nvidia). NVIDIA's free hosted tier is for prototyping (NVIDIA's FAQ says production needs an AI Enterprise licence), so it is the development default only. Model names on build.nvidia.com get retired, so NVIDIA_MODEL is a setting and a 404 stops the run as needs_user with the setting's name. A spec's model "claude-haiku" means "use the configured default". AI calls time out at 40s, under the 60s run lease.
+
+## Phase 2, slice 1: login, companion, profile (2026-11-29)
+- Passwords: scrypt from the standard library (no new dependency); minimum 10 characters. Sessions are server-side rows; only the SHA-256 of the token is stored. Cookie is HttpOnly + SameSite=Lax; a Bearer header is also accepted for curl and PowerShell.
+- Login throttle: 5 failures per email per 15 minutes, in memory (resets on restart). Fine for one local instance; move to Redis before hosting.
+- Registering with an email whose row already exists without a password (created by the Google connect flow) claims that row, so existing Google/Slack connections stay with the same user.
+- Phase 1 endpoints (/workflows, /runs, /credentials, OAuth) are NOT behind login yet. They stay localhost-only until the web app exists; locking them is a tracked gap.
+- Profile text fields are flattened to one line and length-limited on the way in, because they are later placed inside prompts. Prompt assembler (slice 2) will still quote them as data.
+- Defaults: send_policy=ask_always, explain_depth=short, effective tech level with no signal = novice (safest vocabulary).
+- Not done yet: profanity filter on the companion name (UI slice).
