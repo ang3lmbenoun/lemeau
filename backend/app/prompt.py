@@ -43,8 +43,8 @@ EXPLAIN_DEPTH = {
 
 VOCAB = {
     "novice": ("The user is new to this. Use everyday words only. Do not use any technical term that is not in the known terms list. "
-               "Describe a problem as what the user sees (for example: needs you to sign in again), offer one clear next step, "
-               "and never show codes, JSON or error text."),
+               "When STATE shows a problem, describe it as what the user sees (for example: needs you to sign in again), offer one clear next step, "
+               "and never show codes, JSON or error text. If STATE does not show the cause, say you cannot see it from here and offer one safe thing to try; never guess a cause."),
     "comfortable": ("The user is comfortable with apps. Technical terms are fine, with a short plain gloss the first time you use one. "
                     "Keep codes and raw error text out unless asked."),
     "technical": ("The user is technical. Use exact terms. Include error codes, timestamps and the outcome when they matter, "
