@@ -85,3 +85,7 @@ Open items: Google consent screen must move out of Testing before 2026-12-06 (re
 Done: brain (sentence -> validated WorkflowSpec, <=2 repairs, <ASK:> questions); Build screen with spec rendered as cards, plain-words step descriptions, companion pointing at the first open step, risk/warning callouts from validator warnings, "connect Google/Slack first" notice linking to Connections; rehearsal (backend + Rehearse button, plain-words report, Turn it on only after a pass, activation gate); proposal + answers saved server-side (brain_drafts, migration 0007) so a refresh or another device restores it; four starter sentences (job tracker #1, invoice log, urgent email alert, bakery orders) and keyword retrieval of matching shapes into the brain prompt.
 Decided against (see DECISIONS.md): LangGraph + Postgres checkpointer, vector RAG, React Flow canvas. Not built: companion chat calling propose/activate as tools (the Build screen is the one path); different questions/previews per profile (specs are identical by design because the brain does not see the profile).
 Angel's check: run migration 0007, build the web + api images, build the four starters from their sentences against real Gmail/Sheets/Slack, rehearse, then turn one on.
+
+
+## Workspace (Phase 3.5) status
+Done: Lems catalog, full-screen Workspace (add, search, configure, reorder, remove, save as new version, rehearse), Ask Nora to fix, AI Agent Lem + Connect your own AI model, lightning links, run strip. Not done: webhook, schedule, branch and postgres Lems; email alerts (Phase 4); agent tools.

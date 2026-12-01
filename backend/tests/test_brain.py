@@ -203,3 +203,18 @@ def test_draft_survives_and_is_private_and_clearable(env):
     assert c.delete("/brain/draft", headers=h).status_code == 200
     assert c.get("/brain/draft", headers=h).json() == {"draft": None}
     assert TestClient(app).get("/brain/draft").status_code == 401
+
+
+def test_fix_sends_the_current_workflow_and_returns_a_reviewable_proposal(env):
+    c, fake, h, wf1 = env
+    cur = good(wf1)
+    cur["steps"][2]["params"]["channel"] = "<ASK: which Slack channel?>"
+    fixed = good(wf1)
+    fake.responses = [reply(fixed)]
+    r = c.post("/brain/fix", json={"spec": cur, "focus": "slack_ping", "note": "I do not know the channel"}, headers=h)
+    body = r.json()
+    assert r.status_code == 200 and body["ok"] is True
+    sent = fake.requests[0]["messages"][-1]["content"]
+    assert "<workflow>" in sent and "slack_ping" in sent and "I do not know the channel" in sent
+    assert TestClient(app).post("/brain/fix", json={"spec": cur}).status_code == 401
+    assert c.post("/brain/fix", json={"spec": {"x": "y" * 15000}}, headers=h).status_code == 413

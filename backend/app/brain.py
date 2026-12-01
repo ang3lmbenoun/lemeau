@@ -49,6 +49,7 @@ RULES
 - ai.extract params: {input, schema: {field: "string" or "enum[a, b]"}, defaults: {...}}, on_error "continue_with_defaults".
 - Use only these credential refs, matching the provider: {credentials}
 - If you need a value you cannot know (a sheet link, a Slack channel, an email filter), write "<ASK: what you need, in plain words>" as the value. Never invent ids.
+- ai.agent is for when the person wants an AI to write, summarize or decide something. params {instructions, input}; its credential is an llm connection; its output is {{ step_id.text }}. To pull named fields out of an email use ai.extract instead.
 - Keep it as small as the request allows. Do not add steps that were not asked for.
 - Never write secrets.
 

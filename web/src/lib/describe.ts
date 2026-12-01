@@ -39,6 +39,8 @@ export function describeNode(n: SpecNode): Described {
       const c = real(p.channel);
       line = c ? `Posts a short note in ${c}.` : "Posts a short note in a Slack channel.";
       break; }
+    case "ai.agent": title = "AI Agent"; line = real(p.instructions) ? `Asks your AI model: ${String(p.instructions).slice(0, 90)}` : "Asks your own AI model to think and answer."; break;
+    case "webhook.receive": title = "A webhook is called"; line = "Starts when another app sends data to Lemeau."; break;
     case "flow.branch": title = "Choose a path"; line = "Does different things depending on a condition."; break;
     case "postgres.query": title = "Run a database query"; line = "Reads or writes your database."; break;
     default: line = "";

@@ -1,0 +1,19 @@
+import "node:module";
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+const target = process.env.LEMEAU_API_URL ?? "http://api:8000";
+var vite_config_default = defineConfig({
+	plugins: [react()],
+	server: { proxy: { "/api": {
+		target,
+		changeOrigin: true,
+		rewrite: (p) => p.replace(/^\/api/, "")
+	} } },
+	test: {
+		environment: "jsdom",
+		globals: true
+	}
+});
+export { vite_config_default as default };
+
+//# sourceMappingURL=data:application/json;charset=utf-8;base64,eyJ2ZXJzaW9uIjozLCJmaWxlIjoidml0ZS5jb25maWcuanMiLCJuYW1lcyI6W10sInNvdXJjZXMiOlsiL3Nlc3Npb25zL3Jjdy0wMTdudWdxZzljY2lyZ3ZoaWZzYjI0ZmQvbW50L2Rldi9MZW1lYXVfYXV0b21hdGlvbi93ZWIvdml0ZS5jb25maWcudHMiXSwic291cmNlc0NvbnRlbnQiOlsiaW1wb3J0IHsgZGVmaW5lQ29uZmlnIH0gZnJvbSBcInZpdGVzdC9jb25maWdcIjtcbmltcG9ydCByZWFjdCBmcm9tIFwiQHZpdGVqcy9wbHVnaW4tcmVhY3RcIjtcblxuLy8gVGhlIGJyb3dzZXIgdGFsa3Mgb25seSB0byB0aGlzIHNlcnZlci4gL2FwaS8qIGlzIGZvcndhcmRlZCB0byB0aGUgTGVtZWF1IEFQSSwgc28gY29va2llcyBzdGF5IHNhbWUtb3JpZ2luLlxuY29uc3QgdGFyZ2V0ID0gcHJvY2Vzcy5lbnYuTEVNRUFVX0FQSV9VUkwgPz8gXCJodHRwOi8vYXBpOjgwMDBcIjtcblxuZXhwb3J0IGRlZmF1bHQgZGVmaW5lQ29uZmlnKHtcbiAgcGx1Z2luczogW3JlYWN0KCldLFxuICBzZXJ2ZXI6IHtcbiAgICBwcm94eTogeyBcIi9hcGlcIjogeyB0YXJnZXQsIGNoYW5nZU9yaWdpbjogdHJ1ZSwgcmV3cml0ZTogKHApID0+IHAucmVwbGFjZSgvXlxcL2FwaS8sIFwiXCIpIH0gfSxcbiAgfSxcbiAgdGVzdDogeyBlbnZpcm9ubWVudDogXCJqc2RvbVwiLCBnbG9iYWxzOiB0cnVlIH0sXG59KTtcbiJdLCJtYXBwaW5ncyI6Ijs7O0FBSUEsTUFBTSxTQUFTLFFBQVEsSUFBSSxrQkFBa0I7QUFFN0MsSUFBQSxzQkFBZSxhQUFhO0NBQzFCLFNBQVMsQ0FBQyxNQUFNLENBQUM7Q0FDakIsUUFBUSxFQUNOLE9BQU8sRUFBRSxRQUFRO0VBQUU7RUFBUSxjQUFjO0VBQU0sVUFBVSxNQUFNLEVBQUUsUUFBUSxVQUFVLEVBQUU7Q0FBRSxFQUFFLEVBQzNGO0NBQ0EsTUFBTTtFQUFFLGFBQWE7RUFBUyxTQUFTO0NBQUs7QUFDOUMsQ0FBQyJ9

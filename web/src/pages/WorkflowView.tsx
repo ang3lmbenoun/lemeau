@@ -8,7 +8,7 @@ import type { NodeEntry, SpecNode, WorkflowDetail } from "../types";
 const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 1));
 const GROUPS: { kind: NodeEntry["kind"]; label: string }[] = [{ kind: "trigger", label: "Triggers" }, { kind: "action", label: "Actions" }, { kind: "logic", label: "Logic" }];
 
-export function WorkflowView({ id, back }: { id: string; back: () => void }) {
+export function WorkflowView({ id, back, edit }: { id: string; back: () => void; edit?: (id: string) => void }) {
   const [wf, setWf] = useState<WorkflowDetail | null>(null);
   const [err, setErr] = useState("");
   const [sel, setSel] = useState<SpecNode | null>(null);
@@ -23,16 +23,17 @@ export function WorkflowView({ id, back }: { id: string; back: () => void }) {
   return (
     <div>
       <button className="btn link" onClick={back}><ArrowLeft size={14} />All automations</button>
-      <div className="page-h"><h1>{wf.name}</h1><span className={`tag ${wf.status === "active" ? "ok" : wf.status === "error" ? "bad" : "warn"}`}>{wf.status}</span><span className="muted">version {wf.version}</span></div>
+      <div className="page-h"><h1>{wf.name}</h1><span className={`tag ${wf.status === "active" ? "ok" : wf.status === "error" ? "bad" : "warn"}`}>{wf.status}</span><span className="muted">version {wf.version}</span>
+        {edit && <button className="btn" style={{ marginLeft: "auto" }} onClick={() => edit(id)} disabled={wf.status === "active"} title={wf.status === "active" ? "Pause it first" : ""}>Edit in workspace</button>}</div>
       {wf.plain_summary && <p className="wf-summary">{wf.plain_summary}</p>}
       <div className="wf-body">
-        <aside className="wf-tools" aria-label="Tools"><h3>Tools</h3>
+        <aside className="wf-tools" aria-label="Lems"><h3>Lems</h3>
           {GROUPS.map((g) => { const list = tools.filter((t) => t.kind === g.kind); return list.length === 0 ? null : (
             <div key={g.kind}><h4>{g.label}</h4>{list.map((t) => { const i = nodeInfo(t.type); return (
               <div className="tool" key={t.type} title={i.plain}><span className="ico"><i.Icon size={13} /></span><span>{i.label}</span>{!t.built && <span className="tag soon">soon</span>}</div>); })}</div>); })}
         </aside>
         <section className="wf-canvas" aria-label="Workflow steps">
-          <div className="wf-bar"><span className="grow">{nodes.length} steps · click one to see its settings</span></div>
+          <div className="wf-bar"><span className="grow">{nodes.length} Lems · click one to see its settings</span></div>
           <div className="build-stage"><FlowGraph nodes={nodes} selectedId={sel?.id} onSelect={(n) => setSel(sel?.id === n.id ? null : n)} /></div>
         </section>
       </div>
@@ -40,7 +41,7 @@ export function WorkflowView({ id, back }: { id: string; back: () => void }) {
         {sel ? (<><b style={{ color: "var(--ink)" }}>{nodeInfo(sel.type).label}</b> <span className="muted">· {nodeInfo(sel.type).plain}</span>
           <dl className="kv">{sel.credential && (<><dt>Account</dt><dd>{sel.credential}</dd></>)}
             {Object.entries(sel.params ?? {}).map(([k, v]) => (<Fragment key={k}><dt>{k}</dt><dd>{text(v)}</dd></Fragment>))}</dl></>)
-          : <span className="muted" style={{ display: "flex", gap: 7, alignItems: "center" }}><Info size={14} />Select a node to see what it does and how it's set up.</span>}
+          : <span className="muted" style={{ display: "flex", gap: 7, alignItems: "center" }}><Info size={14} />Select a Lem to see what it does and how it's set up.</span>}
       </div>
     </div>);
 }

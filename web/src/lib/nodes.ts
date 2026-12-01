@@ -1,13 +1,17 @@
-import { Bot, Database, GitBranch, Mail, MessageSquare, Sheet, Timer, Zap, type LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
+import { mark, type MarkName } from "./marks";
 
-export interface NodeInfo { label: string; plain: string; Icon: LucideIcon }
+export interface NodeInfo { label: string; plain: string; Icon: ComponentType<{ size?: number }>; mark: MarkName }
+const n = (label: string, plain: string, m: MarkName): NodeInfo => ({ label, plain, mark: m, Icon: mark(m) });
 const KNOWN: Record<string, NodeInfo> = {
-  "gmail.new_message": { label: "New Gmail message", plain: "Starts when a matching email arrives", Icon: Mail },
-  "schedule.cron": { label: "On a schedule", plain: "Starts at set times", Icon: Timer },
-  "sheets.upsert_row": { label: "Add or update a sheet row", plain: "Keeps a Google Sheet up to date", Icon: Sheet },
-  "slack.post_message": { label: "Post to Slack", plain: "Sends a message to a channel", Icon: MessageSquare },
-  "ai.extract": { label: "Pull details out of text", plain: "Uses AI to read the email and fill fields", Icon: Bot },
-  "flow.branch": { label: "Choose a path", plain: "Does different things depending on a condition", Icon: GitBranch },
-  "postgres.query": { label: "Run a database query", plain: "Reads or writes your database", Icon: Database },
+  "gmail.new_message": n("New Gmail message", "Starts when a matching email arrives", "gmail"),
+  "schedule.cron": n("On a schedule", "Starts at set times", "clock"),
+  "webhook.receive": n("A webhook is called", "Starts when another app sends data to Lemeau", "webhook"),
+  "sheets.upsert_row": n("Add or update a sheet row", "Keeps a Google Sheet up to date", "sheets"),
+  "slack.post_message": n("Post to Slack", "Sends a message to a channel", "slack"),
+  "ai.extract": n("Pull details out of text", "Uses AI to read the email and fill fields", "ai"),
+  "ai.agent": n("AI Agent", "Thinks and answers using your own AI model", "agent"),
+  "flow.branch": n("Choose a path", "Does different things depending on a condition", "branch"),
+  "postgres.query": n("Run a database query", "Reads or writes your database", "postgres"),
 };
-export const nodeInfo = (type: string): NodeInfo => KNOWN[type] ?? { label: type, plain: "", Icon: Zap };
+export const nodeInfo = (type: string): NodeInfo => KNOWN[type] ?? n(type, "", "bolt");

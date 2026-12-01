@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { ArrowRight, Check, CircleHelp } from "lucide-react";
+import { Check, CircleHelp } from "lucide-react";
 import { describeNode } from "../lib/describe";
 import { nodeInfo } from "../lib/nodes";
 import type { SpecNode } from "../types";
@@ -31,7 +31,7 @@ export function FlowGraph({ nodes, selectedId, onSelect, callouts, guide }: {
                   <span className="f-tags">{n.risk?.sends_to_third_party && <span className="tag warn">Sends data out</span>}{n.approval && n.approval !== "none" && <span className="tag">Asks first</span>}</span>)}
               </button>
             </li>
-            {i < nodes.length - 1 && <li className="flow-arrow" aria-hidden><ArrowRight size={16} /></li>}
+            {i < nodes.length - 1 && <li className="flow-arrow lk" aria-hidden><span className="zap" /></li>}
           </Fragment>);
       })}
     </ol>);

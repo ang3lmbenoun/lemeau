@@ -4,11 +4,12 @@ from app.google_oauth import REF, google_access_token
 from app.google_oauth import _load
 from app.engine.errors import StepError
 from app.nodes.ai import extract, extract_openai
+from app.nodes.llm import run_agent
 from app.nodes.sheets import upsert_row
 from app.nodes.slack import REF as SLACK_REF, post_message
 
 # Node types that have a real handler. The API refuses to activate a workflow that uses anything else.
-IMPLEMENTED_NODES = {"gmail.new_message", "sheets.upsert_row", "slack.post_message", "ai.extract"}
+IMPLEMENTED_NODES = {"gmail.new_message", "sheets.upsert_row", "slack.post_message", "ai.extract", "ai.agent"}
 
 
 def build_handlers(db, crypto, cfg, http):
@@ -38,4 +39,10 @@ def build_handlers(db, crypto, cfg, http):
             raise StepError("ai.bad_provider", "permission", f"AI_PROVIDER must be gemini, anthropic or nvidia, not '{cfg.ai_provider}'.")
         return extract(http, cfg.anthropic_api_key, cfg.anthropic_model, ctx.params)
 
-    return {"sheets.upsert_row": sheets_upsert, "slack.post_message": slack_post, "ai.extract": ai_extract}
+    def ai_agent(ctx):
+        blob, status = _load(db, crypto, ctx.user_id, ctx.credential or "")
+        if status in ("needs_reconnect", "revoked"):
+            raise StepError("llm.auth", "auth", "The AI model connection needs to be reconnected")
+        return run_agent(http, blob, ctx.params)
+
+    return {"sheets.upsert_row": sheets_upsert, "slack.post_message": slack_post, "ai.extract": ai_extract, "ai.agent": ai_agent}

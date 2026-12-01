@@ -15,7 +15,7 @@ const TEMPLATES = [
   { t: "Content Publishing", d: "Create, schedule and publish content.", Icon: Megaphone, say: "" },
 ];
 
-export function Overview({ data, who, build, focusKey, go, open }: { data: Data; who: string; build: (t: string) => void; focusKey: number; go: (p: string) => void; open: (id: string) => void }) {
+export function Overview({ data, who, build, focusKey, go, open, workspace }: { workspace?: () => void; data: Data; who: string; build: (t: string) => void; focusKey: number; go: (p: string) => void; open: (id: string) => void }) {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (focusKey) input.current?.focus(); }, [focusKey]);
@@ -37,7 +37,7 @@ export function Overview({ data, who, build, focusKey, go, open }: { data: Data;
       <div className="sec-h"><h2>Quick actions</h2></div>
       <div className="qa-grid">
         <button className="qa" onClick={() => go("build")}><span className="ico lg"><WfIcon size={18} /></span><span><b>Create Workflow</b><small>Build from a prompt</small></span></button>
-        <button className="qa" disabled style={{ opacity: .6 }}><span className="ico lg"><Bot size={18} /></span><span><b>Create Agent</b><small>Coming later</small></span></button>
+        <button className="qa" onClick={workspace}><span className="ico lg"><Bot size={18} /></span><span><b>Open Workspace</b><small>Build it by hand with Lems</small></span></button>
         <button className="qa" onClick={() => go("templates")}><span className="ico lg"><FileInput size={18} /></span><span><b>Import Template</b><small>Start from a blueprint</small></span></button>
         <button className="qa" onClick={() => go("connections")}><span className="ico lg"><Database size={18} /></span><span><b>Connect App</b><small>Link your tools</small></span></button>
       </div>

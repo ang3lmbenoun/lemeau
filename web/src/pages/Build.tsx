@@ -11,7 +11,7 @@ import type { Proposal, SpecNode } from "../types";
 const EXAMPLES = ["When a job email arrives, pull out the company, role and status, add it to my Job Tracker sheet, and tell me in Slack."];
 
 const MISSING = new Set(["credential.missing", "credential.unknown", "credential.unhealthy"]);
-const PROVIDER: Record<string, string> = { "gmail.new_message": "Google", "sheets.upsert_row": "Google", "slack.post_message": "Slack" };
+const PROVIDER: Record<string, string> = { "gmail.new_message": "Google", "sheets.upsert_row": "Google", "slack.post_message": "Slack", "ai.agent": "an AI model" };
 
 /** The node a validator path points at: an id, "trigger", or "steps[i]". */
 function nodeOf(path: string, nodes: SpecNode[]): SpecNode | undefined {
@@ -20,7 +20,7 @@ function nodeOf(path: string, nodes: SpecNode[]): SpecNode | undefined {
   return nodes.find((n) => n.id === base) ?? (base === "trigger" ? nodes[0] : m ? nodes[Number(m[1]) + 1] : undefined);
 }
 
-export function Build({ name, portrait, seed, open, go }: { name: string; portrait?: string; seed?: string | null; open: (id: string) => void; go: (p: string) => void }) {
+export function Build({ name, portrait, seed, open, go, workspace }: { workspace?: (id: string) => void; name: string; portrait?: string; seed?: string | null; open: (id: string) => void; go: (p: string) => void }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -122,6 +122,7 @@ export function Build({ name, portrait, seed, open, go }: { name: string; portra
               <div><b style={{ color: "var(--ink)", display: "flex", gap: 7, alignItems: "center" }}><CheckCircle2 size={16} color="var(--ok)" />Saved as a draft</b>
                 <p style={{ margin: "6px 0 10px" }}>It's not running. Rehearse it to see what it would do. Nothing is sent.</p>
                 <button className="btn" onClick={() => open(saved)}>Open workflow</button>{" "}
+                {workspace && <><button className="btn" onClick={() => workspace(saved)}>Open in workspace</button>{" "}</>}
                 <button className="btn" onClick={() => go("connections")}>Check connections</button>
                 <Rehearsal id={saved} name={name} /></div>
             ) : (<>

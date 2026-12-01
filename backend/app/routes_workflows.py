@@ -63,6 +63,32 @@ def create_workflow(body: dict, db: Engine = Depends(get_db), cfg: Settings = De
     return {"id": str(wf), "status": "draft", "warnings": issues}
 
 
+@router.put("/workflows/{wf_id}")
+def update_workflow(wf_id: UUID, body: dict, db: Engine = Depends(get_db), cfg: Settings = Depends(get_settings)):
+    """Saves an edit as a new version. A running workflow must be paused first, and any new version needs a fresh rehearsal."""
+    user_id = _owner(db, cfg)
+    try:
+        spec = WorkflowSpec.model_validate(body)
+    except Exception as exc:
+        raise HTTPException(422, {"code": "spec.invalid", "message": str(exc)[:1500]})
+    issues = _issues(spec, _credentials(db, user_id))
+    if any(i["severity"] == "error" for i in issues):
+        raise HTTPException(422, {"code": "spec.rejected", "issues": issues})
+    with db.begin() as c:
+        row = c.execute(text("SELECT status FROM workflows WHERE id=:w AND user_id=:u FOR UPDATE"), {"w": wf_id, "u": user_id}).first()
+        if row is None:
+            raise HTTPException(404, {"code": "workflow.not_found"})
+        if row[0] == "active":
+            raise HTTPException(409, {"code": "workflow.pause_first", "message": "Pause this workflow before changing it."})
+        n = c.execute(text("SELECT COALESCE(MAX(version), 0) + 1 FROM workflow_versions WHERE workflow_id=:w"), {"w": wf_id}).scalar()
+        ver = c.execute(text(
+            "INSERT INTO workflow_versions(workflow_id, version, spec, plain_summary, spec_hash) "
+            "VALUES (:w, :n, CAST(:s AS jsonb), :p, :h) RETURNING id"),
+            {"w": wf_id, "n": n, "s": json.dumps(body), "p": spec.meta.plain_summary, "h": spec_hash(spec)}).scalar()
+        c.execute(text("UPDATE workflows SET current_version_id=:v, name=:nm WHERE id=:w"), {"v": ver, "nm": spec.meta.name, "w": wf_id})
+    return {"id": str(wf_id), "version": n, "warnings": issues}
+
+
 def _set_status(db: Engine, wf_id: UUID, status: str, frm: tuple[str, ...]) -> None:
     with db.begin() as c:
         n = c.execute(text("UPDATE workflows SET status=:s WHERE id=:w AND status = ANY(:f)"),

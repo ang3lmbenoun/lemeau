@@ -79,3 +79,31 @@ def clear_draft(user_id: UUID = Depends(current_user), db: Engine = Depends(get_
 def templates():
     """Starter sentences. Each one is a real request the brain can turn into a workflow."""
     return {"templates": [{"id": t["id"], "title": t["title"], "sentence": t["sentence"]} for t in TEMPLATES]}
+
+
+class FixIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    spec: dict
+    focus: str | None = Field(None, max_length=60)
+    note: str | None = Field(None, max_length=600)
+
+
+@router.post("/fix")
+def fix(body: FixIn, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db),
+        cfg: Settings = Depends(get_settings), client_factory: Callable = Depends(get_chat_client)):
+    """Nora looks at the workflow the person is editing and proposes a corrected version. Saves nothing; the person reviews it."""
+    if over_limit(("brain", user_id)):
+        raise HTTPException(429, {"code": "chat.slow_down", "message": "That is a lot of requests. Give it a minute."})
+    shown = json.dumps(body.spec, ensure_ascii=False)
+    if len(shown) > 14000:
+        raise HTTPException(413, {"code": "spec.too_big", "message": "This workflow is too big for me to fix in one go."})
+    creds = _credentials(db, _owner(db, cfg))
+    ask = ("Here is a workflow the person is editing, as JSON. Fix what is missing or wrong and return the whole corrected workflow. "
+           "Keep everything that already works, and keep every value the person already filled in.\n"
+           + (f"The person is stuck on the step with id '{body.focus}'.\n" if body.focus else "")
+           + (f"What they said: {body.note}\n" if body.note else "") + f"<workflow>\n{shown}\n</workflow>")
+    try:
+        with client_factory() as http:
+            return brain.propose(http, cfg, ask, creds, lambda spec: _issues(spec, creds))
+    except StepError as err:
+        raise HTTPException(503 if err.klass == "transient" else 400, {"code": err.code, "message": err.message})

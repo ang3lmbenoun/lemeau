@@ -91,3 +91,4 @@ def slack_connect(cfg: Settings = Depends(get_settings), crypto: Crypto = Depend
         return connect_from_env(db, crypto, cfg, http, g.ensure_owner(db, cfg.lemeau_owner_email))
     except StepError as err:
         raise HTTPException(400, {"code": err.code, "message": err.message})
+

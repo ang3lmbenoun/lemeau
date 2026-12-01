@@ -71,3 +71,12 @@ NVIDIA's free model list kept changing (model_not_found). `AI_PROVIDER=gemini` u
 - No vector RAG. With four starter templates and a handful of node cards, keyword overlap picks the right shape hint and cannot drift. Revisit when templates pass ~30.
 - No React Flow canvas. v1 skips drag-to-wire editing, so a card row that renders the spec, points at the open step and shows risks does the job without a graph library.
 - Workflows #2 and #3 were not defined in the docs; I picked "invoice log" and "urgent email alert" as stand-ins using only built node types. Replace the sentences in backend/app/templates.py if you meant others.
+
+## Workspace and Lems (Phase 3.5)
+- A workflow node is called a **Lem** in the UI. The spec and API keep the word "node".
+- The Workspace is a linear editor (trigger, then steps in a line). No React Flow and no free-form canvas: edges are rebuilt from step order, preserving any `when` on an unchanged link. Branching Lems come later.
+- Editing a saved workflow writes a new `workflow_versions` row via `PUT /workflows/{id}`. A running workflow must be paused first (409), and a new version needs a fresh rehearsal before it can be turned on.
+- "Ask Nora to fix this Lem" calls `POST /brain/fix`: it returns a proposal, saves nothing, and the person applies or dismisses it.
+- App marks are one-colour (currentColor) so they take Lemeau purple. Gmail, Sheets, Google, Claude, Gemini and PostgreSQL use CC0 Simple Icons paths. Slack and ChatGPT marks are hand-drawn here, not the official logos.
+- AI Agent Lem uses the person's own key (Claude, ChatGPT, Gemini or any public https OpenAI-style service). Single model call, no tools yet.
+- Email on failure is Phase 4. The Workspace shows it as coming soon.

@@ -19,6 +19,7 @@ NODE_TYPES: dict[str, NodeType] = {
         provider="google", effect=True),
     "slack.post_message": NodeType("action", frozenset({"channel", "text"}), provider="slack", effect=True),
     "ai.extract": NodeType("action", frozenset({"input", "schema"})),
+    "ai.agent": NodeType("action", frozenset({"instructions", "input"}), provider="llm"),
     "flow.branch": NodeType("logic", frozenset({"condition"})),
     "postgres.query": NodeType("action", frozenset({"sql"}), provider="postgres"),
 }

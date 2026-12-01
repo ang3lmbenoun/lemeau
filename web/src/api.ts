@@ -1,6 +1,8 @@
 import { SSEParser, type SSEEvent } from "./sse";
 import type { ChatMessage, Companion, Credential, NodeEntry, ProfileResponse, ProfileUpdate, Proposal, RehearsalReport, RunRow, WorkflowDetail, WorkflowRow } from "./types";
 
+export interface LlmForm { provider: "claude" | "chatgpt" | "gemini" | "other"; api_key: string; model?: string | null; base_url?: string | null }
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
@@ -45,6 +47,10 @@ export const api = {
   rehearse: (id: string) => call<{ rehearsal_id: string }>(`/workflows/${id}/rehearse`, { method: "POST", body: body({}) }),
   rehearsal: (id: string) => call<RehearsalReport>(`/workflows/${id}/rehearsal`),
   activate: (id: string) => call<{ id: string; status: string }>(`/workflows/${id}/activate`, { method: "POST" }),
+  updateWorkflow: (id: string, spec: unknown) => call<{ id: string; version: number }>(`/workflows/${id}`, { method: "PUT", body: body(spec) }),
+  fix: (spec: unknown, focus: string | null, note: string) => call<Proposal>("/brain/fix", { method: "POST", body: body({ spec, focus, note: note || null }) }),
+  llmCheck: (b: LlmForm) => call<{ ok: boolean; models: string[] }>("/connections/llm/check", { method: "POST", body: body(b) }),
+  llmSave: (b: LlmForm) => call<{ ref: string; provider: string; account_label: string; status: string }>("/connections/llm", { method: "POST", body: body(b) }),
   createWorkflow: (spec: unknown) => call<{ id: string; status: string }>("/workflows", { method: "POST", body: body(spec) }),
 };
 

@@ -12,6 +12,7 @@ import { Overview } from "../pages/Overview";
 import { Settings } from "../pages/Settings";
 import { Soon } from "../pages/Soon";
 import { WorkflowView } from "../pages/WorkflowView";
+import { Workspace } from "../pages/Workspace";
 import type { Companion, ProfileResponse } from "../types";
 
 const NAV = [
@@ -57,9 +58,13 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
   const go = (p: string) => { setWfId(null); setSeed(null); setPage(p as Page); };
   const startBuild = (sentence: string) => { setWfId(null); setSeed(sentence); setPage("build"); };
   const open = (id: string) => { setWfId(id); setPage("automations"); };
-  const create = () => go("build");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [ws, setWs] = useState(false);
+  const workspace = (id: string | null = null) => { setEditId(id); setWs(true); };
+  const create = () => workspace(null);
 
   return (
+    <>
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
         <div className="logo-wrap"><Logo small /></div>
@@ -96,11 +101,11 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
           </div>
         </header>
         <main className="main" id="main">
-          {page === "overview" && <Overview data={data} who={who} build={startBuild} focusKey={focusKey} go={go} open={open} />}
-          {page === "build" && <Build name={companion.name} portrait={companion.avatar.portrait} seed={seed} open={open} go={go} />}
-          {page === "automations" && (wfId ? <WorkflowView id={wfId} back={() => setWfId(null)} /> : <Automations data={data} open={open} />)}
+          {page === "overview" && <Overview data={data} who={who} build={startBuild} focusKey={focusKey} go={go} open={open} workspace={() => workspace(null)} />}
+          {page === "build" && <Build name={companion.name} portrait={companion.avatar.portrait} seed={seed} open={open} go={go} workspace={workspace} />}
+          {page === "automations" && (wfId ? <WorkflowView id={wfId} back={() => setWfId(null)} edit={workspace} /> : <Automations data={data} open={open} />)}
           {page === "operations" && <Operations data={data} open={open} />}
-          {page === "connections" && <Connections data={data} />}
+          {page === "connections" && <Connections data={data} refresh={data.refresh} />}
           {page === "knowledge" && <Soon title="Knowledge" text="Notes, documents and examples your companion can learn from. Coming later." />}
           {page === "templates" && <Soon title="Templates" text="More ready-made workflows are coming. For now, start from the Build page or the template cards on Overview." />}
           {page === "settings" && <Settings email={email} onEdit={onEdit} onLogout={onLogout} />}
@@ -114,5 +119,8 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
       </div>
       <span hidden><ChevronRight /><Cog /></span>
     </div>
+    {ws && <Workspace key={editId ?? "new"} name={companion.name} portrait={portraitUrl(companion.avatar.portrait)} editId={editId} data={data}
+      back={() => { setWs(false); data.refresh(); }} open={(id) => { setWs(false); open(id); }} />}
+    </>
   );
 }

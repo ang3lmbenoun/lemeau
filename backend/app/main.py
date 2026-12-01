@@ -8,6 +8,7 @@ from app.routes_auth import router as auth_router
 from app.routes_chat import router as chat_router
 from app.routes_brain import router as brain_router
 from app.routes_companion import router as companion_router
+from app.routes_llm import router as llm_router
 from app.routes_oauth import router as oauth_router
 from app.routes_workflows import router as workflows_router
 
@@ -17,6 +18,7 @@ app.include_router(auth_router)
 app.include_router(companion_router)
 app.include_router(chat_router)
 app.include_router(brain_router)
+app.include_router(llm_router)
 app.include_router(workflows_router)
 
 
