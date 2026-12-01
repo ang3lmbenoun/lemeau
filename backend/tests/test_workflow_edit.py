@@ -6,13 +6,17 @@ from sqlalchemy import text
 
 from app.main import app
 from app.routes_oauth import get_db
+from tests.auth_helpers import login
+from tests.engine_helpers import seed
 
 
 @pytest.fixture
 def env(migrated, wf1):
     engine, _ = migrated
     app.dependency_overrides[get_db] = lambda: engine
-    yield TestClient(app), engine, wf1
+    c = TestClient(app)
+    c.headers.update(login(engine, seed(engine, wf1, status="draft")["user_id"]))
+    yield c, engine, wf1
     app.dependency_overrides.clear()
 
 

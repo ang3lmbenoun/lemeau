@@ -3,7 +3,9 @@ from __future__ import annotations
 from functools import lru_cache
 
 import httpx
-from fastapi import APIRouter, Depends, Query
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
@@ -25,6 +27,18 @@ def get_db() -> Engine:
     return _engine()
 
 
+def _user(request: Request, db: Engine = Depends(get_db)) -> UUID:
+    from app.auth import current_user       # imported here: app.auth imports get_db from this module
+    return current_user(request, db)
+
+
+def _signed_in(request: Request, db: Engine) -> UUID | None:
+    try:
+        return _user(request, db)
+    except HTTPException:
+        return None
+
+
 def get_http():
     with httpx.Client(timeout=15) as client:
         yield client
@@ -42,18 +56,21 @@ def _page(title: str, body: str, status: int = 200) -> HTMLResponse:
 
 
 @router.get("/oauth/google/start")
-def google_start(cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto)):
+def google_start(request: Request, cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto), db: Engine = Depends(get_db)):
+    if _signed_in(request, db) is None:
+        return _page("Sign in to Lemeau first", "Open Lemeau, sign in, then use Connections to connect Google.", 401)
     if not cfg.google_client_id or not cfg.google_client_secret:
         return _page("Google is not set up", "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your .env file, then restart the API.", 500)
-    if not cfg.lemeau_owner_email:
-        return _page("Owner email missing", "Add LEMEAU_OWNER_EMAIL to your .env file, then restart the API.", 500)
     return RedirectResponse(g.build_auth_url(cfg, crypto.make_state()), status_code=302)
 
 
 @router.get("/oauth/google/callback")
-def google_callback(code: str | None = Query(None), state: str | None = Query(None), error: str | None = Query(None),
+def google_callback(request: Request, code: str | None = Query(None), state: str | None = Query(None), error: str | None = Query(None),
                     cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto),
                     db: Engine = Depends(get_db), http: httpx.Client = Depends(get_http)):
+    user_id = _signed_in(request, db)
+    if user_id is None:
+        return _page("Sign in to Lemeau first", "Open Lemeau, sign in, then connect Google again.", 401)
     if error:
         return _page("Google was not connected", "You cancelled, or Google declined the request. Open /oauth/google/start to try again.", 400)
     if not state or not crypto.verify_state(state):
@@ -62,7 +79,6 @@ def google_callback(code: str | None = Query(None), state: str | None = Query(No
         return _page("Google did not send a code", "Open /oauth/google/start to try again.", 400)
     try:
         tokens = g.exchange_code(http, cfg, code)
-        user_id = g.ensure_owner(db, cfg.lemeau_owner_email)
         g.store_credential(db, crypto, cfg, user_id, tokens)
     except g.OAuthError as exc:
         return _page("Google was not connected", str(exc), 400)
@@ -71,24 +87,24 @@ def google_callback(code: str | None = Query(None), state: str | None = Query(No
 
 
 @router.get("/credentials")
-def list_credentials(db: Engine = Depends(get_db)):
+def list_credentials(user_id: UUID = Depends(_user), db: Engine = Depends(get_db)):
     """Connection health only. Secrets are never returned."""
     with db.connect() as c:
         rows = c.execute(text(
             "SELECT ref, provider, account_label, status, expires_at, refresh_token_issued_at, last_verified_at "
-            "FROM credentials ORDER BY ref")).mappings().all()
+            "FROM credentials WHERE user_id=:u ORDER BY ref"), {"u": user_id}).mappings().all()
     return [dict(r) for r in rows]
 
 
 @router.post("/credentials/slack/connect")
-def slack_connect(cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto),
+def slack_connect(user_id: UUID = Depends(_user), cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto),
                   db: Engine = Depends(get_db), http: httpx.Client = Depends(get_http)):
     """Check SLACK_BOT_TOKEN from .env against Slack and store it encrypted."""
     from fastapi import HTTPException
     from app.engine.errors import StepError
     from app.nodes.slack import connect_from_env
     try:
-        return connect_from_env(db, crypto, cfg, http, g.ensure_owner(db, cfg.lemeau_owner_email))
+        return connect_from_env(db, crypto, cfg, http, user_id)
     except StepError as err:
         raise HTTPException(400, {"code": err.code, "message": err.message})
 

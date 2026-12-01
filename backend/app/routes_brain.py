@@ -15,7 +15,7 @@ from app.config import Settings, get_settings
 from app.engine.errors import StepError
 from app.routes_chat import get_chat_client, over_limit
 from app.routes_oauth import get_db
-from app.routes_workflows import _credentials, _issues, _owner
+from app.routes_workflows import _credentials, _issues
 from app.templates import TEMPLATES
 
 router = APIRouter(prefix="/brain")
@@ -33,7 +33,7 @@ def propose(body: ProposeIn, user_id: UUID = Depends(current_user), db: Engine =
     then the existing POST /workflows creates it."""
     if over_limit(("brain", user_id)):
         raise HTTPException(429, {"code": "chat.slow_down", "message": "That is a lot of requests. Give it a minute."})
-    creds = _credentials(db, _owner(db, cfg))
+    creds = _credentials(db, user_id)
     try:
         with client_factory() as http:
             result = brain.propose(http, cfg, body.message, creds, lambda spec: _issues(spec, creds))
@@ -97,7 +97,7 @@ def fix(body: FixIn, user_id: UUID = Depends(current_user), db: Engine = Depends
     shown = json.dumps(body.spec, ensure_ascii=False)
     if len(shown) > 14000:
         raise HTTPException(413, {"code": "spec.too_big", "message": "This workflow is too big for me to fix in one go."})
-    creds = _credentials(db, _owner(db, cfg))
+    creds = _credentials(db, user_id)
     ask = ("Here is a workflow the person is editing, as JSON. Fix what is missing or wrong and return the whole corrected workflow. "
            "Keep everything that already works, and keep every value the person already filled in.\n"
            + (f"The person is stuck on the step with id '{body.focus}'.\n" if body.focus else "")

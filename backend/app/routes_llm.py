@@ -34,7 +34,7 @@ def llm_check(body: LlmIn, _user=Depends(current_user), http: httpx.Client = Dep
 
 
 @router.post("/connections/llm")
-def llm_save(body: LlmIn, _user=Depends(current_user), cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto),
+def llm_save(body: LlmIn, user_id=Depends(current_user), cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto),
              db: Engine = Depends(get_db), http: httpx.Client = Depends(get_http)):
     key = body.api_key.get_secret_value()
     try:
@@ -42,6 +42,6 @@ def llm_save(body: LlmIn, _user=Depends(current_user), cfg: Settings = Depends(g
         model = body.model or (models[0] if models else "")
         if not model:
             raise StepError("llm.no_model", "permanent", "Pick a model to use.")
-        return llm.save(db, crypto, g.ensure_owner(db, cfg.lemeau_owner_email), body.provider, key, model, body.base_url)
+        return llm.save(db, crypto, user_id, body.provider, key, model, body.base_url)
     except StepError as err:
         raise HTTPException(400, {"code": err.code, "message": err.message})

@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app import rehearsal
 from app.main import app
 from app.routes_oauth import get_db
+from tests.auth_helpers import login
 from tests.engine_helpers import FakeClock, World, make_engine, payload, run_row, seed
 
 
@@ -111,6 +112,7 @@ def test_api_rehearse_and_report(env):
     app.dependency_overrides[get_db] = lambda: env.db
     try:
         c = TestClient(app)
+        c.headers.update(login(env.db, env.ids["user_id"]))
         wid = env.ids["workflow_id"]
         assert c.get(f"/workflows/{wid}/rehearsal").status_code == 404
         assert c.post(f"/workflows/{wid}/rehearse").json()["detail"]["code"] == "rehearsal.no_events"
@@ -130,11 +132,11 @@ def test_api_rehearse_and_report(env):
 def test_activation_needs_a_passed_rehearsal(env, monkeypatch):
     from datetime import datetime, timezone
     from app import routes_workflows as rw
-    monkeypatch.setattr(rw, "_owner", lambda db, cfg: env.ids.get("user_id"))
     monkeypatch.setattr(rw, "_issues", lambda spec, creds: [])
     app.dependency_overrides[get_db] = lambda: env.db
     try:
         c = TestClient(app)
+        c.headers.update(login(env.db, env.ids["user_id"]))
         wid = env.ids["workflow_id"]
         r = c.post(f"/workflows/{wid}/activate")
         assert r.status_code == 409 and r.json()["detail"]["code"] == "rehearsal.required"

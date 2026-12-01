@@ -80,3 +80,8 @@ NVIDIA's free model list kept changing (model_not_found). `AI_PROVIDER=gemini` u
 - App marks are one-colour (currentColor) so they take Lemeau purple. Gmail, Sheets, Google, Claude, Gemini and PostgreSQL use CC0 Simple Icons paths. Slack and ChatGPT marks are hand-drawn here, not the official logos.
 - AI Agent Lem uses the person's own key (Claude, ChatGPT, Gemini or any public https OpenAI-style service). Single model call, no tools yet.
 - Email on failure is Phase 4. The Workspace shows it as coming soon.
+
+## Login on every endpoint (2026-12-01)
+- Every data route (workflows, runs, nodes, credentials, rehearse, activate, pause, Google connect, Slack connect) needs a signed-in session. Workflows, runs and connections are scoped to that user. Another person's workflow id returns 404.
+- LEMEAU_OWNER_EMAIL no longer decides whose data is used. Data created before this change belongs to the user with that email: sign in with the same email to keep seeing it.
+- Google connect now needs to be started while signed in (the browser sends the session cookie on the redirect back).

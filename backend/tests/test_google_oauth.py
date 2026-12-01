@@ -7,6 +7,9 @@ import httpx
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+
+from app.google_oauth import ensure_owner
+from tests.auth_helpers import login
 from sqlalchemy import text
 
 from app import google_oauth as g
@@ -63,7 +66,9 @@ def web(migrated, cfg):
     app.dependency_overrides[get_settings] = lambda: cfg
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[get_http] = lambda: fake.client()
-    yield TestClient(app), fake, db
+    client = TestClient(app)
+    client.headers.update(login(db, ensure_owner(db, "angel@example.com")))
+    yield client, fake, db
     app.dependency_overrides.clear()
 
 
@@ -168,8 +173,9 @@ def test_unconfigured_start_gives_a_clear_message(migrated):
     db, _ = migrated
     empty = Settings(secret_enc_key=KEY, _env_file=None)
     app.dependency_overrides[get_settings] = lambda: empty
+    app.dependency_overrides[get_db] = lambda: db
     try:
-        r = TestClient(app).get("/oauth/google/start", follow_redirects=False)
+        r = TestClient(app).get("/oauth/google/start", follow_redirects=False, headers=login(db, ensure_owner(db, "angel@example.com")))
     finally:
         app.dependency_overrides.clear()
     assert r.status_code == 500 and "GOOGLE_CLIENT_ID" in r.text

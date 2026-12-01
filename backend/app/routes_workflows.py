@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.config import Settings, get_settings
-from app.google_oauth import ensure_owner
+from app.auth import current_user
 from app import rehearsal
 from app.nodes import IMPLEMENTED_NODES
 from app.routes_oauth import get_db
@@ -22,8 +22,12 @@ from app.trigger_state import save_state
 router = APIRouter()
 
 
-def _owner(db: Engine, cfg: Settings) -> UUID:
-    return ensure_owner(db, cfg.lemeau_owner_email)
+def _mine(db: Engine, wf_id: UUID, user_id: UUID) -> None:
+    """404 for a workflow that is not the signed-in person's, so ids of other people's workflows reveal nothing."""
+    with db.connect() as c:
+        ok = c.execute(text("SELECT 1 FROM workflows WHERE id=:w AND user_id=:u"), {"w": wf_id, "u": user_id}).first()
+    if ok is None:
+        raise HTTPException(404, {"code": "workflow.not_found", "message": "No such workflow."})
 
 
 def _credentials(db: Engine, user_id: UUID) -> dict:
@@ -43,8 +47,7 @@ def _issues(spec: WorkflowSpec, creds: dict) -> list[dict]:
 
 
 @router.post("/workflows")
-def create_workflow(body: dict, db: Engine = Depends(get_db), cfg: Settings = Depends(get_settings)):
-    user_id = _owner(db, cfg)
+def create_workflow(body: dict, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db), cfg: Settings = Depends(get_settings)):
     try:
         spec = WorkflowSpec.model_validate(body)
     except Exception as exc:
@@ -64,9 +67,8 @@ def create_workflow(body: dict, db: Engine = Depends(get_db), cfg: Settings = De
 
 
 @router.put("/workflows/{wf_id}")
-def update_workflow(wf_id: UUID, body: dict, db: Engine = Depends(get_db), cfg: Settings = Depends(get_settings)):
+def update_workflow(wf_id: UUID, body: dict, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db), cfg: Settings = Depends(get_settings)):
     """Saves an edit as a new version. A running workflow must be paused first, and any new version needs a fresh rehearsal."""
-    user_id = _owner(db, cfg)
     try:
         spec = WorkflowSpec.model_validate(body)
     except Exception as exc:
@@ -98,8 +100,7 @@ def _set_status(db: Engine, wf_id: UUID, status: str, frm: tuple[str, ...]) -> N
 
 
 @router.post("/workflows/{wf_id}/activate")
-def activate(wf_id: UUID, db: Engine = Depends(get_db), cfg: Settings = Depends(get_settings)):
-    user_id = _owner(db, cfg)
+def activate(wf_id: UUID, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db), cfg: Settings = Depends(get_settings)):
     with db.connect() as c:
         row = c.execute(text("SELECT v.spec FROM workflows w JOIN workflow_versions v ON v.id=w.current_version_id "
                              "WHERE w.id=:w AND w.user_id=:u"), {"w": wf_id, "u": user_id}).first()
@@ -121,7 +122,8 @@ def activate(wf_id: UUID, db: Engine = Depends(get_db), cfg: Settings = Depends(
 
 
 @router.post("/workflows/{wf_id}/rehearse", status_code=202)
-def rehearse(wf_id: UUID, body: dict | None = None, db: Engine = Depends(get_db)):
+def rehearse(wf_id: UUID, body: dict | None = None, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
+    _mine(db, wf_id, user_id)
     payloads = (body or {}).get("payloads")
     if payloads is not None and (not isinstance(payloads, list) or not all(isinstance(p, dict) for p in payloads)):
         raise HTTPException(422, {"code": "rehearsal.bad_payloads", "message": "payloads must be a list of objects"})
@@ -133,7 +135,8 @@ def rehearse(wf_id: UUID, body: dict | None = None, db: Engine = Depends(get_db)
 
 
 @router.get("/workflows/{wf_id}/rehearsal")
-def latest_rehearsal(wf_id: UUID, db: Engine = Depends(get_db)):
+def latest_rehearsal(wf_id: UUID, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
+    _mine(db, wf_id, user_id)
     rep = rehearsal.latest(db, wf_id)
     if rep is None:
         raise HTTPException(404, {"code": "rehearsal.none", "message": "This workflow has not been rehearsed yet."})
@@ -141,49 +144,51 @@ def latest_rehearsal(wf_id: UUID, db: Engine = Depends(get_db)):
 
 
 @router.post("/workflows/{wf_id}/pause")
-def pause(wf_id: UUID, db: Engine = Depends(get_db)):
+def pause(wf_id: UUID, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
+    _mine(db, wf_id, user_id)
     _set_status(db, wf_id, "paused", ("active",))
     return {"id": str(wf_id), "status": "paused"}
 
 
 @router.get("/workflows")
-def list_workflows(db: Engine = Depends(get_db)):
+def list_workflows(user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
     with db.connect() as c:
-        rows = c.execute(text("SELECT id, name, status, created_at FROM workflows ORDER BY created_at DESC")).mappings().all()
+        rows = c.execute(text("SELECT id, name, status, created_at FROM workflows WHERE user_id=:u ORDER BY created_at DESC"), {"u": user_id}).mappings().all()
     return [{**r, "id": str(r["id"])} for r in rows]
 
 
 @router.get("/workflows/{wf_id}")
-def get_workflow(wf_id: UUID, db: Engine = Depends(get_db)):
+def get_workflow(wf_id: UUID, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
     with db.connect() as c:
         row = c.execute(text(
             "SELECT w.id, w.name, w.status, w.created_at, v.version, v.spec, v.plain_summary "
-            "FROM workflows w JOIN workflow_versions v ON v.id = w.current_version_id WHERE w.id=:w"), {"w": wf_id}).mappings().first()
+            "FROM workflows w JOIN workflow_versions v ON v.id = w.current_version_id WHERE w.id=:w AND w.user_id=:u"), {"w": wf_id, "u": user_id}).mappings().first()
     if row is None:
         raise HTTPException(404, {"code": "workflow.not_found", "message": "No such workflow."})
     return {**row, "id": str(row["id"])}
 
 
 @router.get("/nodes")
-def node_catalog():
+def node_catalog(_user: UUID = Depends(current_user)):
     """Node types the runner knows, so the UI can show a tool palette."""
     return [{"type": t, "kind": n.kind, "provider": n.provider, "effect": n.effect, "built": t in IMPLEMENTED_NODES}
             for t, n in sorted(NODE_TYPES.items())]
 
 
 @router.get("/runs")
-def list_runs(limit: int = 20, db: Engine = Depends(get_db)):
+def list_runs(limit: int = 20, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
     with db.connect() as c:
-        rows = c.execute(text("SELECT id, workflow_id, status, error_code, created_at, finished_at FROM runs "
-                              "ORDER BY created_at DESC LIMIT :n"), {"n": min(limit, 100)}).mappings().all()
+        rows = c.execute(text("SELECT r.id, r.workflow_id, r.status, r.error_code, r.created_at, r.finished_at FROM runs r "
+                              "JOIN workflows w ON w.id = r.workflow_id WHERE w.user_id=:u ORDER BY r.created_at DESC LIMIT :n"),
+                         {"u": user_id, "n": min(limit, 100)}).mappings().all()
     return [{**r, "id": str(r["id"]), "workflow_id": str(r["workflow_id"])} for r in rows]
 
 
 @router.get("/runs/{run_id}")
-def get_run(run_id: UUID, db: Engine = Depends(get_db)):
+def get_run(run_id: UUID, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
     with db.connect() as c:
-        run = c.execute(text("SELECT id, workflow_id, status, error_code, error_facts, claim_count, created_at, finished_at "
-                             "FROM runs WHERE id=:r"), {"r": run_id}).mappings().first()
+        run = c.execute(text("SELECT r.id, r.workflow_id, r.status, r.error_code, r.error_facts, r.claim_count, r.created_at, r.finished_at "
+                             "FROM runs r JOIN workflows w ON w.id = r.workflow_id WHERE r.id=:r AND w.user_id=:u"), {"r": run_id, "u": user_id}).mappings().first()
         if run is None:
             raise HTTPException(404, {"code": "run.not_found"})
         steps = c.execute(text("SELECT step_id, attempt, status, error_code, output FROM run_steps WHERE run_id=:r "
