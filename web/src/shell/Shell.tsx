@@ -57,10 +57,10 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
   const [seed, setSeed] = useState<string | null>(null);
   const go = (p: string) => { setWfId(null); setSeed(null); setPage(p as Page); };
   const startBuild = (sentence: string) => { setWfId(null); setSeed(sentence); setPage("build"); };
-  const open = (id: string) => { setWfId(id); setPage("automations"); };
   const [editId, setEditId] = useState<string | null>(null);
   const [ws, setWs] = useState(false);
   const workspace = (id: string | null = null) => { setEditId(id); setWs(true); };
+  const open = (id: string) => workspace(id);
   const create = () => workspace(null);
 
   return (
@@ -120,7 +120,7 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
       <span hidden><ChevronRight /><Cog /></span>
     </div>
     {ws && <Workspace key={editId ?? "new"} name={companion.name} portrait={portraitUrl(companion.avatar.portrait)} editId={editId} data={data}
-      back={() => { setWs(false); data.refresh(); }} open={(id) => { setWs(false); open(id); }} />}
+      back={() => { setWs(false); data.refresh(); }} open={() => { setWs(false); go("automations"); }} />}
     </>
   );
 }

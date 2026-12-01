@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowLeftToLine, ArrowRightToLine, FlaskConical, Plus, Save, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ArrowLeftToLine, ArrowRightToLine, FlaskConical, Plus, Save, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { ApiError, api } from "../api";
+import { Logo } from "../components/Logo";
 import { Rehearsal } from "../components/Rehearsal";
 import { ago, type Data } from "../lib/data";
 import { lemOf, search, type Field } from "../lib/catalog";
@@ -43,13 +44,14 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
   const [fixing, setFixing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const search_ = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState<"overview" | "runs">("overview");
+  const [tab, setTab] = useState<"overview" | "runs" | "settings" | "versions">("overview");
+  const [version, setVersion] = useState(1);
   const sumRef = useRef<HTMLInputElement>(null);
   const rehearseRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (editId) {
-      api.workflow(editId).then((w) => { setSpec(w.spec as Spec); setStatus(w.status); setWf(w.id); setSaved(true); setReady(true); }).catch(() => { setErr("Couldn't open this workflow."); setReady(true); });
+      api.workflow(editId).then((w) => { setSpec(w.spec as Spec); setStatus(w.status); setVersion(w.version); setWf(w.id); setSaved(true); setReady(true); }).catch(() => { setErr("Couldn't open this workflow."); setReady(true); });
     } else {
       const d = readDraft();
       if (d?.spec) { setSpec(d.spec); setWf(d.wf); setDirty(true); }
@@ -109,8 +111,9 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
     <div className="ws" role="dialog" aria-label="Workspace">
       <header className="ws-top">
         <button className="btn ghost" onClick={back}><ArrowLeft size={14} />Back to Lemeau</button>
+        <span className="ws-logo"><Logo small /></span>
         <span className="grow" />
-        <span className="env"><i />{running ? "Live" : saved && !dirty ? "Rehearsal" : "Draft"}</span>
+        <span className="env"><i />{running ? "Live" : saved && !dirty ? "Rehearsal" : "Draft"}<ChevronDown size={14} /></span>
         <button className="btn" disabled={busy || running || problems.length > 0 || !dirty} onClick={save} title={problems[0] ?? ""}><Save size={14} />{busy ? "Saving…" : "Save"}</button>
         <button className="btn primary" disabled={!saved || dirty || running} title={!saved || dirty ? "Save first, then rehearse" : ""}
           onClick={() => rehearseRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>Publish</button>
@@ -126,7 +129,9 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
                   <span className={`tag ${running ? "ok" : "warn"}`}>{running ? "live" : saved && !dirty ? "saved" : "draft"}</span></div></div>
               <nav className="ws-tabs" aria-label="Sections">
                 <button aria-current={tab === "overview"} onClick={() => setTab("overview")}>Overview</button>
-                <button aria-current={tab === "runs"} onClick={() => setTab("runs")}>Runs</button></nav>
+                <button aria-current={tab === "runs"} onClick={() => setTab("runs")}>Runs</button>
+                <button aria-current={tab === "settings"} onClick={() => setTab("settings")}>Settings</button>
+                <button aria-current={tab === "versions"} onClick={() => setTab("versions")}>Versions</button></nav>
             </div>
             <input ref={sumRef} className="ws-sum" aria-label="What it does" value={summary} maxLength={200} placeholder="Say what it does in one sentence"
               onChange={(e) => change({ ...spec, meta: { ...spec.meta, plain_summary: e.target.value } })} />
@@ -164,7 +169,9 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
               <h3 className="ws-h3">How it is running</h3>
               {runTable(recent)}
               <p className="muted ws-note">Email me when it fails <span className="tag soon">Coming soon</span></p>
-            </>) : runTable(wf ? data.runs.filter((r) => r.workflow_id === wf).slice(0, 20) : [])}
+            </>) : tab === "runs" ? runTable(wf ? data.runs.filter((r) => r.workflow_id === wf).slice(0, 20) : [])
+              : tab === "settings" ? (<dl className="kv" style={{ marginTop: 14 }}><dt>Name</dt><dd>{spec.meta.name}</dd><dt>State</dt><dd>{running ? "Live" : saved ? "Saved, not live" : "Draft"}</dd><dt>Lems</dt><dd>{nodes.length}</dd></dl>)
+              : (<table className="table ws-table" style={{ marginTop: 14 }}><thead><tr><th>Version</th><th>State</th></tr></thead><tbody><tr><td>{wf ? `Version ${version}` : "Not saved yet"}</td><td>{dirty ? "Unsaved changes" : "Current"}</td></tr></tbody></table>)}
             {err && <div className="ws-err" role="alert">{err}</div>}
           </div>
         </main>
