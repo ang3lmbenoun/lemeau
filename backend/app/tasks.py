@@ -87,3 +87,11 @@ def poll_triggers() -> int:
         else:
             save_state(db, wf_id, {"last_attempt_at": now.isoformat()})
     return polled
+
+
+@celery_app.task(name="lemeau.notify_failures")
+def notify_failures() -> int:
+    from app import notify
+    from app.mailer import make_sender
+    cfg, db, _, _, _ = _ctx()
+    return notify.scan(db, make_sender(cfg))

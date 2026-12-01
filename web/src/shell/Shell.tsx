@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Bell, BookOpen, ChevronRight, CircleAlert, Clock, Cog, FileText, GitBranch, LayoutGrid, LogOut, Plug, Plus, Search, Settings as Gear, Sparkles, Workflow } from "lucide-react";
+import { AlertTriangle, BookOpen, ChevronRight, CircleAlert, Clock, Cog, FileText, GitBranch, LayoutGrid, LogOut, Plug, Plus, Search, Settings as Gear, Sparkles, Workflow } from "lucide-react";
 import { CompanionPanel } from "../components/CompanionPanel";
 import { Logo } from "../components/Logo";
+import { Notifications } from "../components/Notifications";
 import { portraitUrl } from "../portraits";
 import { needsAttention, useData } from "../lib/data";
 import { Build } from "../pages/Build";
@@ -96,7 +97,7 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
             <input ref={input} placeholder={`Search workflows, tools, or ask ${companion.name}…`}
               onKeyDown={(e) => { if (e.key === "Enter" && e.currentTarget.value.trim()) { ask(e.currentTarget.value.trim()); e.currentTarget.value = ""; e.currentTarget.blur(); } }} /><kbd>⌘ K</kbd></label>
           <div className="top-right">
-            <button className="icon-btn bell" aria-label="Notifications" onClick={() => go("operations")}><Bell size={17} />{attention.length > 0 && <span className="n" />}</button>
+            <Notifications go={go} openWorkflow={open} />
             <div className="avatar-top" aria-hidden>{who.slice(0, 2).toUpperCase()}</div>
           </div>
         </header>

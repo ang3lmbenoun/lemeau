@@ -1,5 +1,5 @@
 import { SSEParser, type SSEEvent } from "./sse";
-import type { ChatMessage, Companion, Credential, NodeEntry, ProfileResponse, ProfileUpdate, Proposal, RehearsalReport, RunRow, WorkflowDetail, WorkflowRow } from "./types";
+import type { ChatMessage, Companion, Credential, NodeEntry, Notice, ProfileResponse, ProfileUpdate, Proposal, RehearsalReport, RunRow, WorkflowDetail, WorkflowRow } from "./types";
 
 export interface LlmForm { provider: "claude" | "chatgpt" | "gemini" | "other"; api_key: string; model?: string | null; base_url?: string | null }
 
@@ -51,6 +51,9 @@ export const api = {
   fix: (spec: unknown, focus: string | null, note: string) => call<Proposal>("/brain/fix", { method: "POST", body: body({ spec, focus, note: note || null }) }),
   llmCheck: (b: LlmForm) => call<{ ok: boolean; models: string[] }>("/connections/llm/check", { method: "POST", body: body(b) }),
   llmSave: (b: LlmForm) => call<{ ref: string; provider: string; account_label: string; status: string }>("/connections/llm", { method: "POST", body: body(b) }),
+  notifications: () => call<{ items: Notice[]; unread: number; email_enabled: boolean }>("/notifications"),
+  readNotice: (id: string) => call<{ ok: boolean }>(`/notifications/${id}/read`, { method: "POST" }),
+  readAllNotices: () => call<{ ok: boolean }>("/notifications/read-all", { method: "POST" }),
   createWorkflow: (spec: unknown) => call<{ id: string; status: string }>("/workflows", { method: "POST", body: body(spec) }),
 };
 

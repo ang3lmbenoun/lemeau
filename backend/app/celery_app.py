@@ -14,6 +14,7 @@ celery_app.conf.update(
     beat_schedule={
         "work-runs": {"task": "lemeau.work_runs", "schedule": 5.0},
         "poll-triggers": {"task": "lemeau.poll_triggers", "schedule": 30.0},
+        "notify-failures": {"task": "lemeau.notify_failures", "schedule": 30.0},
     },
 )
 

@@ -14,6 +14,8 @@ from app.routes_workflows import router as workflows_router
 
 app = FastAPI(title="Lemeau API", version="0.1.0")
 app.include_router(oauth_router)
+from app.routes_notify import router as notify_router
+app.include_router(notify_router)
 app.include_router(auth_router)
 app.include_router(companion_router)
 app.include_router(chat_router)

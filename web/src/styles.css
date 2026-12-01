@@ -460,3 +460,12 @@ h1, h2, h3 { color: var(--ink); margin: 0; font-weight: 600; }
 .ws-tabs { gap: 4px; } .ws-tabs button { padding: 7px 14px 9px; font-size: 13.5px; white-space: nowrap; flex: none; }
 .env { gap: 9px; padding: 7px 12px; }
 .btn.primary { padding: 7px 18px; }
+
+/* notification bell */
+.notif { position: relative; }
+.notif-pop { position: absolute; right: 0; top: 36px; width: 340px; max-height: 70vh; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(23,23,28,.16); z-index: 40; padding: 10px 12px; }
+.notif-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; } .notif-h b { color: var(--ink); }
+.notif-pop ul { list-style: none; margin: 0; padding: 0; } .notif-pop li { padding: 9px 0; border-top: 1px solid var(--line); } .notif-pop li.new b::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); margin-right: 6px; }
+.notif-pop li b { color: var(--ink); font-size: 12.5px; } .notif-pop li p { margin: 3px 0 7px; font-size: 12px; }
+.notif-f { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11.5px; }
+.notif-empty { margin: 10px 0; } .notif-foot { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; font-size: 11.5px; }

@@ -85,3 +85,8 @@ NVIDIA's free model list kept changing (model_not_found). `AI_PROVIDER=gemini` u
 - Every data route (workflows, runs, nodes, credentials, rehearse, activate, pause, Google connect, Slack connect) needs a signed-in session. Workflows, runs and connections are scoped to that user. Another person's workflow id returns 404.
 - LEMEAU_OWNER_EMAIL no longer decides whose data is used. Data created before this change belongs to the user with that email: sign in with the same email to keep seeing it.
 - Google connect now needs to be started while signed in (the browser sends the session cookie on the redirect back).
+
+## Notifications and email (2026-12-01)
+- Failed live runs (not rehearsals) become one message each. A scheduled task scans every 30 seconds, so the worker needs no change and a crash loses nothing.
+- Email uses plain SMTP so any free service works. The Gmail connection stays read-only (no send scope on purpose). One email per workflow per hour.
+- Error text lives in a lookup table (app/explain.py), not in an AI call: it is predictable, free and testable. Unknown codes get a safe fallback.

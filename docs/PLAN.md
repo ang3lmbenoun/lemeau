@@ -89,3 +89,8 @@ Angel's check: run migration 0007, build the web + api images, build the four st
 
 ## Workspace (Phase 3.5) status
 Done: Lems catalog, full-screen Workspace (add, search, configure, reorder, remove, save as new version, rehearse), Ask Nora to fix, AI Agent Lem + Connect your own AI model, lightning links, run strip. Not done: webhook, schedule, branch and postgres Lems; email alerts (Phase 4); agent tools.
+
+## Phase 4 progress (2026-12-01)
+Done: item 1 in part (error taxonomy table with plain-words text, a test that bans technical words; no AI explain node yet), item 4 (notification center in the bell, one message per failed live run, email through SMTP when SMTP_* is set, at most one email per workflow per hour). Login on every endpoint and per-user data (Stage 2 blockers 1 and 2) are done.
+Not done: remediation buttons that re-run or pause dependents (items 2), run_history recall (3), send-approval and trust ladder (5), observed tech-level updater (6), success-test protocol (7). Redis rate limit (blocker 3) still pending.
+To turn on email: set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM in .env and restart api and worker. Use an app password, never your normal password.

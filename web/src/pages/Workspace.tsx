@@ -23,7 +23,7 @@ function parse(f: Field, text: string, cur: unknown): unknown {
   if (cur && typeof cur === "object") return Object.fromEntries(text.split("\n").map((k) => k.trim()).filter(Boolean).map((k) => [k, (cur as Record<string, unknown>)[k] ?? "string"]));
   return f.key === "spreadsheet_id" || f.key === "channel" ? cleanAnswer(`.${f.key}`, text) : text;
 }
-const plainError = (code: string | null) => !code ? "Something went wrong." : /auth|credential|token|reconnect/i.test(code) ? "A connection needs to be reconnected." : /rate|limit|429/i.test(code) ? "An app asked Lemeau to slow down." : /missing|param|ask/i.test(code) ? "A Lem is missing a setting." : "A step failed. Open Operations for details.";
+const plainError = (code: string | null, plain?: string | null) => plain ? plain : !code ? "Something went wrong." : /auth|credential|token|reconnect/i.test(code) ? "A connection needs to be reconnected." : /rate|limit|429/i.test(code) ? "An app asked Lemeau to slow down." : /missing|param|ask/i.test(code) ? "A Lem is missing a setting." : "A step failed. Open Operations for details.";
 
 export function Workspace({ name, portrait, editId, data, back, open }: {
   name: string; portrait: string; editId: string | null; data: Data & { refresh: () => void }; back: () => void; open: (id: string) => void }) {
@@ -46,6 +46,8 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
   const search_ = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<"overview" | "runs" | "settings" | "versions">("overview");
   const [version, setVersion] = useState(1);
+  const [emailOn, setEmailOn] = useState(false);
+  useEffect(() => { api.notifications().then((r) => setEmailOn(r.email_enabled)).catch(() => undefined); }, []);
   const sumRef = useRef<HTMLInputElement>(null);
   const rehearseRef = useRef<HTMLDivElement>(null);
 
@@ -104,7 +106,7 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
   const runTable = (list: typeof recent) => list.length === 0 ? <p className="muted ws-note">{wf ? "No runs yet. Rehearse it to see what it would do." : "Save it first. Its runs will show up here."}</p> : (
     <table className="table ws-table"><thead><tr><th>Run</th><th>When</th><th>Result</th></tr></thead><tbody>
       {list.map((r) => <tr key={r.id}><td><code>{r.id.slice(0, 8)}</code></td><td className="muted">{ago(r.created_at)}</td>
-        <td><span className={`dotc ${okRun(r.status) ? "" : r.status === "failed" ? "bad" : "warn"}`} /> {r.status === "failed" ? plainError(r.error_code) : r.status}</td></tr>)}</tbody></table>);
+        <td><span className={`dotc ${okRun(r.status) ? "" : r.status === "failed" ? "bad" : "warn"}`} /> {r.status === "failed" ? plainError(r.error_code, r.plain) : r.status}</td></tr>)}</tbody></table>);
 
   if (!ready) return <div className="ws"><div className="panel muted" style={{ margin: 24 }}>Loading…</div></div>;
   return (
@@ -168,7 +170,7 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
 
               <h3 className="ws-h3">How it is running</h3>
               {runTable(recent)}
-              <p className="muted ws-note">Email me when it fails <span className="tag soon">Coming soon</span></p>
+              <p className="muted ws-note">Email me when it fails: <b>{emailOn ? "on" : "off"}</b>{emailOn ? "" : " (add the SMTP_ settings to .env)"}</p>
             </>) : tab === "runs" ? runTable(wf ? data.runs.filter((r) => r.workflow_id === wf).slice(0, 20) : [])
               : tab === "settings" ? (<dl className="kv" style={{ marginTop: 14 }}><dt>Name</dt><dd>{spec.meta.name}</dd><dt>State</dt><dd>{running ? "Live" : saved ? "Saved, not live" : "Draft"}</dd><dt>Lems</dt><dd>{nodes.length}</dd></dl>)
               : (<table className="table ws-table" style={{ marginTop: 14 }}><thead><tr><th>Version</th><th>State</th></tr></thead><tbody><tr><td>{wf ? `Version ${version}` : "Not saved yet"}</td><td>{dirty ? "Unsaved changes" : "Current"}</td></tr></tbody></table>)}

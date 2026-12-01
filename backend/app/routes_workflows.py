@@ -10,6 +10,7 @@ from sqlalchemy.engine import Engine
 
 from app.config import Settings, get_settings
 from app.auth import current_user
+from app.explain import explain
 from app import rehearsal
 from app.nodes import IMPLEMENTED_NODES
 from app.routes_oauth import get_db
@@ -181,7 +182,7 @@ def list_runs(limit: int = 20, user_id: UUID = Depends(current_user), db: Engine
         rows = c.execute(text("SELECT r.id, r.workflow_id, r.status, r.error_code, r.created_at, r.finished_at FROM runs r "
                               "JOIN workflows w ON w.id = r.workflow_id WHERE w.user_id=:u ORDER BY r.created_at DESC LIMIT :n"),
                          {"u": user_id, "n": min(limit, 100)}).mappings().all()
-    return [{**r, "id": str(r["id"]), "workflow_id": str(r["workflow_id"])} for r in rows]
+    return [{**r, "id": str(r["id"]), "workflow_id": str(r["workflow_id"]), "plain": explain(r["error_code"])["title"] if r["error_code"] else None} for r in rows]
 
 
 @router.get("/runs/{run_id}")
@@ -193,4 +194,5 @@ def get_run(run_id: UUID, user_id: UUID = Depends(current_user), db: Engine = De
             raise HTTPException(404, {"code": "run.not_found"})
         steps = c.execute(text("SELECT step_id, attempt, status, error_code, output FROM run_steps WHERE run_id=:r "
                                "ORDER BY step_id, attempt"), {"r": run_id}).mappings().all()
-    return {"run": {**run, "id": str(run["id"]), "workflow_id": str(run["workflow_id"])}, "steps": [dict(s) for s in steps]}
+    return {"run": {**run, "id": str(run["id"]), "workflow_id": str(run["workflow_id"])}, "steps": [dict(s) for s in steps],
+            "explain": explain(run["error_code"]) if run["error_code"] else None}

@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_chat_model: str = "gemini-3.5-flash-lite"   # fast model for chat; empty = use GEMINI_MODEL
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    smtp_host: str = ""                   # email when a workflow fails; leave empty to keep messages in the app only
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
     lemeau_require_rehearsal: bool = True
     chat_max_tokens: int = 2500          # reasoning models spend part of this thinking before they answer
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"

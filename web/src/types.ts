@@ -21,7 +21,8 @@ export type ProfileUpdate = Partial<Omit<Profile, "domain">> & {
 };
 export interface Credential { ref: string; provider: string; account_label: string; status: string; expires_at: string | null }
 export interface WorkflowRow { id: string; name: string; status: string; created_at: string }
-export interface RunRow { id: string; workflow_id: string; status: string; error_code: string | null; created_at: string }
+export interface RunRow { id: string; workflow_id: string; status: string; error_code: string | null; created_at: string; plain?: string | null }
+export interface Notice { id: string; workflow_id: string | null; run_id: string | null; title: string; body: string; action: "reconnect" | "edit" | "retry" | "wait" | "none"; app: string | null; created_at: string; read_at: string | null }
 export interface ChatMessage { role: "user" | "assistant"; content: string }
 export interface SpecNode { id: string; type: string; credential?: string | null; params?: Record<string, unknown>; approval?: string | null; risk?: { sends_to_third_party?: boolean } | null }
 export interface WorkflowDetail {
