@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowLeftToLine, ArrowRightToLine, Bell, Plus, Save, Search, Trash2, Wand2, X } from "lucide-react";
+import { ArrowLeft, ArrowLeftToLine, ArrowRightToLine, FlaskConical, Plus, Save, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { ApiError, api } from "../api";
 import { Rehearsal } from "../components/Rehearsal";
 import { ago, type Data } from "../lib/data";
@@ -43,6 +43,9 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
   const [fixing, setFixing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const search_ = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<"overview" | "runs">("overview");
+  const sumRef = useRef<HTMLInputElement>(null);
+  const rehearseRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (editId) {
@@ -92,101 +95,124 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
   const lem = picked ? lemOf(picked.type) : undefined;
   const hint = problems[0] ?? (dirty ? "Looks good. Save it, then rehearse before turning it on." : null);
 
+  const okRun = (st: string) => st === "succeeded" || st === "success";
+  const failed = recent.filter((r) => r.status === "failed").length;
+  const needsCount = nodes.filter((n) => JSON.stringify(n.params ?? {}).includes("<ASK:") || (lemOf(n.type)?.provider && !n.credential)).length;
+  const summary = spec.meta.plain_summary ?? "";
+  const runTable = (list: typeof recent) => list.length === 0 ? <p className="muted ws-note">{wf ? "No runs yet. Rehearse it to see what it would do." : "Save it first. Its runs will show up here."}</p> : (
+    <table className="table ws-table"><thead><tr><th>Run</th><th>When</th><th>Result</th></tr></thead><tbody>
+      {list.map((r) => <tr key={r.id}><td><code>{r.id.slice(0, 8)}</code></td><td className="muted">{ago(r.created_at)}</td>
+        <td><span className={`dotc ${okRun(r.status) ? "" : r.status === "failed" ? "bad" : "warn"}`} /> {r.status === "failed" ? plainError(r.error_code) : r.status}</td></tr>)}</tbody></table>);
+
   if (!ready) return <div className="ws"><div className="panel muted" style={{ margin: 24 }}>Loading…</div></div>;
   return (
     <div className="ws" role="dialog" aria-label="Workspace">
       <header className="ws-top">
-        <button className="btn link" onClick={back}><ArrowLeft size={14} />Back to Lemeau</button>
-        <input className="ws-name" aria-label="Workflow name" value={spec.meta.name} maxLength={80}
-          onChange={(e) => change({ ...spec, meta: { ...spec.meta, name: e.target.value } })} />
-        <span className={`tag ${running ? "ok" : "warn"}`}>{running ? "running" : saved ? "saved" : "draft"}</span>
+        <button className="btn ghost" onClick={back}><ArrowLeft size={14} />Back to Lemeau</button>
         <span className="grow" />
-        {running && <span className="muted" style={{ fontSize: 12 }}>Pause it from Automations to edit.</span>}
-        <button className="btn primary" disabled={busy || running || problems.length > 0 || !dirty} onClick={save} title={problems[0] ?? ""}><Save size={14} />{busy ? "Saving…" : "Save"}</button>
+        <span className="env"><i />{running ? "Live" : saved && !dirty ? "Rehearsal" : "Draft"}</span>
+        <button className="btn" disabled={busy || running || problems.length > 0 || !dirty} onClick={save} title={problems[0] ?? ""}><Save size={14} />{busy ? "Saving…" : "Save"}</button>
+        <button className="btn primary" disabled={!saved || dirty || running} title={!saved || dirty ? "Save first, then rehearse" : ""}
+          onClick={() => rehearseRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>Publish</button>
       </header>
 
       <div className="ws-body">
-        <section className="ws-canvas" aria-label="Your Lems" onClick={() => setSel(null)}>
-          <ol className={`ws-row ${zap ? "all-zap" : ""}`}>
-            {nodes.map((n, i) => { const info = nodeInfo(n.type), trig = i === 0, needs = JSON.stringify(n.params ?? {}).includes("<ASK:") || (lemOf(n.type)?.provider && !n.credential); return (
-              <Fragment key={n.id}>
-                <li>
-                  <button className={`lemcard ${trig ? "trigger" : ""} ${sel === n.id ? "on" : ""} ${flash === n.id ? "flash" : ""}`} aria-pressed={sel === n.id}
-                    onClick={(e) => { e.stopPropagation(); setSel(sel === n.id ? null : n.id); }}>
-                    <span className="lem-tile"><AppMark name={info.mark} size={26} /></span>
-                    <span className="lem-no">{trig ? "Starts when" : `Lem ${i}`}</span>
-                    <b>{info.label}</b>
-                    <span className={`f-status ${needs ? "warn" : "ok"}`}>{needs ? "Needs you" : "Ready"}</span>
-                  </button>
-                </li>
-                {i < nodes.length - 1 && <li className={`lk ${flash && (flash === nodes[i + 1].id) ? "hot" : ""}`} aria-hidden><span className="zap" /></li>}
-              </Fragment>); })}
-            {nodes.length > 0 && <li className="lk dim" aria-hidden />}
-            <li><button className="lemcard add" onClick={(e) => { e.stopPropagation(); setPicker(true); setSel(null); }}><Plus size={22} /><b>Add a Lem</b><span className="muted">{nodes.length === 0 ? "Start with what kicks it off" : "Search by app or action"}</span></button></li>
-          </ol>
-          {nodes.length === 0 && <p className="ws-empty">A workflow is a line of Lems. The first one starts it, the rest do the work. Add your first Lem.</p>}
-        </section>
+        <main className="ws-main" onClick={() => { setSel(null); setPicker(false); }}>
+          <div className="ws-card" onClick={(e) => e.stopPropagation()}>
+            <div className="ws-title">
+              <div><span className="ws-eyebrow">Workflow</span>
+                <div className="ws-name-row">
+                  <input className="ws-name" aria-label="Workflow name" value={spec.meta.name} maxLength={80} onChange={(e) => change({ ...spec, meta: { ...spec.meta, name: e.target.value } })} />
+                  <span className={`tag ${running ? "ok" : "warn"}`}>{running ? "live" : saved && !dirty ? "saved" : "draft"}</span></div></div>
+              <nav className="ws-tabs" aria-label="Sections">
+                <button aria-current={tab === "overview"} onClick={() => setTab("overview")}>Overview</button>
+                <button aria-current={tab === "runs"} onClick={() => setTab("runs")}>Runs</button></nav>
+            </div>
+            <input ref={sumRef} className="ws-sum" aria-label="What it does" value={summary} maxLength={200} placeholder="Say what it does in one sentence"
+              onChange={(e) => change({ ...spec, meta: { ...spec.meta, plain_summary: e.target.value } })} />
+            {running && <p className="muted ws-note">It is live. Pause it from Automations to edit.</p>}
 
-        {(picker || picked) && (
-          <aside className="ws-side" aria-label={picker ? "Add a Lem" : "Lem settings"} onClick={(e) => e.stopPropagation()}>
-            {picker ? (<>
-              <div className="ws-side-h"><b>Add a Lem</b><button className="icon-btn" aria-label="Close" onClick={() => setPicker(false)}><X size={15} /></button></div>
-              <label className="search ws-search"><Search size={14} /><span className="sr-only">Search Lems</span><input ref={search_} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: gmail, slack, claude, sheet…" /></label>
-              {(["trigger", "action", "logic"] as const).map((k) => { const list = search(q, k); return list.length === 0 ? null : (
-                <div key={k}><h4 className="ws-h4">{k === "trigger" ? "Starts the workflow" : k === "action" ? "Does something" : "Decides"}</h4>
-                  {list.map((l) => { const blocked = !l.built || (l.kind === "trigger" && !!spec.trigger); return (
-                    <button key={l.type} className="pick" disabled={blocked} onClick={() => add(l.type)} title={l.kind === "trigger" && spec.trigger ? "Remove the current start Lem first." : ""}>
-                      <span className="lem-tile sm"><AppMark name={l.mark} size={18} /></span><span><b>{l.label}</b><small>{l.plain}</small></span>
-                      {!l.built && <span className="tag soon">Coming later</span>}</button>); })}</div>); })}
-              {search(q).length === 0 && <p className="muted">No Lem matches that. Try an app name.</p>}
-            </>) : picked && lem && (<>
-              <div className="ws-side-h"><span className="lem-tile sm"><AppMark name={nodeInfo(picked.type).mark} size={18} /></span><b>{lem.label}</b><button className="icon-btn" aria-label="Close" onClick={() => setSel(null)}><X size={15} /></button></div>
-              <p className="muted" style={{ margin: "0 0 10px", fontSize: 12.5 }}>{lem.plain}</p>
-              {lem.provider && (<label className="fld"><span>Connection</span>
-                <select value={picked.credential ?? ""} onChange={(e) => change(setCredential(spec, picked.id, e.target.value))}>
-                  <option value="">Choose one…</option>{creds(lem.provider).map((c) => <option key={c.ref} value={c.ref}>{c.account_label || c.ref}</option>)}</select>
-                {creds(lem.provider).length === 0 && <small>None yet. Add one in Connections{lem.provider === "llm" ? ' under "Connect your own AI model"' : ""}.</small>}</label>)}
-              {lem.fields.map((f) => { const cur = picked.params?.[f.key]; const val = show(cur); const asked = val.includes("<ASK:"); return (
-                <label className="fld" key={f.key}><span>{f.label}</span>
-                  {f.long ? <textarea rows={3} value={val} placeholder={f.placeholder} onChange={(e) => change(setParam(spec, picked.id, f.key, parse(f, e.target.value, cur)))} />
-                    : <input value={val} placeholder={f.placeholder} onChange={(e) => change(setParam(spec, picked.id, f.key, parse(f, e.target.value, cur)))} />}
-                  {asked ? <small className="need">{val.replace(/^[^]*?<ASK:\s*/, "").replace(/>[^]*$/, "")}</small> : f.hint && <small>{f.hint}</small>}</label>); })}
-              <div className="ws-actions">
-                {picked.id !== spec.trigger?.id && (<>
-                  <button className="btn" onClick={() => change(moveLem(spec, picked.id, -1))} disabled={spec.steps[0]?.id === picked.id}><ArrowLeftToLine size={14} />Earlier</button>
-                  <button className="btn" onClick={() => change(moveLem(spec, picked.id, 1))} disabled={spec.steps[spec.steps.length - 1]?.id === picked.id}><ArrowRightToLine size={14} />Later</button></>)}
-                <button className="btn danger" onClick={() => { change(removeLem(spec, picked.id)); setSel(null); }}><Trash2 size={14} />Remove</button>
-              </div>
-              <div className="ws-fix">
-                <b><Wand2 size={14} />Ask {name} to fix this Lem</b>
-                <textarea rows={2} value={note} maxLength={600} onChange={(e) => setNote(e.target.value)} placeholder="Optional: what is wrong? For example, I do not know the channel." />
-                <button className="btn primary" onClick={askFix} disabled={fixing}>{fixing ? `${name} is looking…` : `Ask ${name}`}</button>
-                {fix && (<div className="fixbox" role="status">
-                  {fix.spec ? (<><p>{fix.plain_summary || `${name} has a corrected version.`}</p>
-                    {fix.needs.length > 0 && <p className="muted">Still needs you: {fix.needs.map((n) => n.question).join(" ")}</p>}
-                    <div className="ws-actions"><button className="btn primary" onClick={apply}>Apply</button><button className="btn" onClick={() => setFix(null)}>Dismiss</button></div></>)
-                    : <p>{name} couldn't make a safe fix. {fix.problems[0] ?? ""}</p>}</div>)}
-              </div>
-            </>)}
-          </aside>)}
+            {tab === "overview" ? (<>
+              <div className="ws-nora-box"><Sparkles size={16} /><div><b>{name}'s understanding</b><p>{summary || "Add a Lem to begin. I will describe the workflow here in plain words."}</p></div>
+                <button className="btn" onClick={() => sumRef.current?.focus()}>Edit with {name}</button></div>
+
+              <ol className={`ws-row ${zap ? "all-zap" : ""}`} aria-label="Your Lems">
+                {nodes.map((n, i) => { const info = nodeInfo(n.type), trig = i === 0, needs = JSON.stringify(n.params ?? {}).includes("<ASK:") || (lemOf(n.type)?.provider && !n.credential); return (
+                  <Fragment key={n.id}>
+                    <li>
+                      <button className={`lemcard ${trig ? "trigger" : ""} ${sel === n.id ? "on" : ""} ${flash === n.id ? "flash" : ""}`} aria-pressed={sel === n.id}
+                        onClick={(e) => { e.stopPropagation(); setPicker(false); setSel(sel === n.id ? null : n.id); }}>
+                        <span className="lem-tile"><AppMark name={info.mark} size={20} /></span>
+                        <b>{i + 1}. {info.label}</b>
+                        <span className="lem-sub">{lemOf(n.type)?.plain}</span>
+                        <span className={`lem-state ${needs ? "warn" : "ok"}`}><i />{needs ? "Needs you" : "Ready"}</span>
+                      </button></li>
+                    {i < nodes.length - 1 && <li className={`lk ${flash === nodes[i + 1].id ? "hot" : ""}`} aria-hidden><span className="zap" /></li>}
+                  </Fragment>); })}
+                {nodes.length > 0 && <li className="lk dim" aria-hidden />}
+                <li><button className="lemcard add" onClick={(e) => { e.stopPropagation(); setPicker(true); setSel(null); }}><Plus size={18} /><b>Add a Lem</b><span className="lem-sub">{nodes.length === 0 ? "Start with what kicks it off" : "Search by app or action"}</span></button></li>
+              </ol>
+
+              <h3 className="ws-h3">Workflow insights</h3>
+              <div className="ws-insights">
+                <div><b>{nodes.length}</b><span>Lems</span></div><div><b>{needsCount}</b><span>Need you</span></div>
+                <div><b>{recent.length}</b><span>Recent runs</span></div><div><b>{failed}</b><span>Failed</span></div></div>
+
+              {saved && wf && !dirty && !running && (<div ref={rehearseRef}><h3 className="ws-h3"><FlaskConical size={14} />Rehearsal</h3>
+                <Rehearsal key={`${wf}-${JSON.stringify(spec).length}`} id={wf} name={spec.meta.name} onLive={() => { setStatus("active"); data.refresh(); open(wf); }} /></div>)}
+
+              <h3 className="ws-h3">How it is running</h3>
+              {runTable(recent)}
+              <p className="muted ws-note">Email me when it fails <span className="tag soon">Coming soon</span></p>
+            </>) : runTable(wf ? data.runs.filter((r) => r.workflow_id === wf).slice(0, 20) : [])}
+            {err && <div className="ws-err" role="alert">{err}</div>}
+          </div>
+        </main>
+
+        <aside className="ws-side" aria-label={picker ? "Add a Lem" : "Lem settings"} onClick={(e) => e.stopPropagation()}>
+          {picker ? (<>
+            <div className="ws-side-h"><b>Add a Lem</b><button className="icon-btn" aria-label="Close" onClick={() => setPicker(false)}><X size={15} /></button></div>
+            <label className="search ws-search"><Search size={14} /><span className="sr-only">Search Lems</span><input ref={search_} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: gmail, slack, claude, sheet…" /></label>
+            {(["trigger", "action", "logic"] as const).map((k) => { const list = search(q, k); return list.length === 0 ? null : (
+              <div key={k}><h4 className="ws-h4">{k === "trigger" ? "Starts the workflow" : k === "action" ? "Does something" : "Decides"}</h4>
+                {list.map((l) => { const blocked = !l.built || (l.kind === "trigger" && !!spec.trigger); return (
+                  <button key={l.type} className="pick" disabled={blocked} onClick={() => add(l.type)} title={l.kind === "trigger" && spec.trigger ? "Remove the current start Lem first." : ""}>
+                    <span className="lem-tile sm"><AppMark name={l.mark} size={16} /></span><span><b>{l.label}</b><small>{l.plain}</small></span>
+                    {!l.built && <span className="tag soon">Coming later</span>}</button>); })}</div>); })}
+            {search(q).length === 0 && <p className="muted">No Lem matches that. Try an app name.</p>}
+          </>) : picked && lem ? (<>
+            <div className="ws-side-h"><span className="lem-tile sm"><AppMark name={nodeInfo(picked.type).mark} size={16} /></span>
+              <div style={{ flex: 1, minWidth: 0 }}><b>{lem.label}</b><span className="tag">{picked.id === spec.trigger?.id ? "Trigger" : "Step"}</span></div>
+              <button className="icon-btn" aria-label="Close" onClick={() => setSel(null)}><X size={15} /></button></div>
+            <p className="muted" style={{ margin: 0, fontSize: 12 }}>{lem.plain}</p>
+            {lem.provider && (<label className="fld"><span>Connection</span>
+              <select value={picked.credential ?? ""} onChange={(e) => change(setCredential(spec, picked.id, e.target.value))}>
+                <option value="">Choose one…</option>{creds(lem.provider).map((c) => <option key={c.ref} value={c.ref}>{c.account_label || c.ref}</option>)}</select>
+              {creds(lem.provider).length === 0 && <small>None yet. Add one in Connections{lem.provider === "llm" ? ' under "Connect your own AI model"' : ""}.</small>}</label>)}
+            {lem.fields.map((f) => { const cur = picked.params?.[f.key]; const val = show(cur); const asked = val.includes("<ASK:"); return (
+              <label className="fld" key={f.key}><span>{f.label}</span>
+                {f.long ? <textarea rows={3} value={val} placeholder={f.placeholder} onChange={(e) => change(setParam(spec, picked.id, f.key, parse(f, e.target.value, cur)))} />
+                  : <input value={val} placeholder={f.placeholder} onChange={(e) => change(setParam(spec, picked.id, f.key, parse(f, e.target.value, cur)))} />}
+                {asked ? <small className="need">{val.replace(/^[^]*?<ASK:\s*/, "").replace(/>[^]*$/, "")}</small> : f.hint && <small>{f.hint}</small>}</label>); })}
+            <div className="ws-actions">
+              {picked.id !== spec.trigger?.id && (<>
+                <button className="btn sm" onClick={() => change(moveLem(spec, picked.id, -1))} disabled={spec.steps[0]?.id === picked.id}><ArrowLeftToLine size={13} />Earlier</button>
+                <button className="btn sm" onClick={() => change(moveLem(spec, picked.id, 1))} disabled={spec.steps[spec.steps.length - 1]?.id === picked.id}><ArrowRightToLine size={13} />Later</button></>)}
+              <button className="btn sm danger" onClick={() => { change(removeLem(spec, picked.id)); setSel(null); }}><Trash2 size={13} />Remove</button></div>
+            <div className="ws-fix">
+              <b><Wand2 size={14} />Ask {name} to fix this Lem</b>
+              <textarea rows={2} value={note} maxLength={600} onChange={(e) => setNote(e.target.value)} placeholder="Optional: what is wrong?" />
+              <button className="btn primary" onClick={askFix} disabled={fixing}>{fixing ? `${name} is looking…` : `Ask ${name}`}</button>
+              {fix && (<div className="fixbox" role="status">
+                {fix.spec ? (<><p>{fix.plain_summary || `${name} has a corrected version.`}</p>
+                  {fix.needs.length > 0 && <p className="muted">Still needs you: {fix.needs.map((n) => n.question).join(" ")}</p>}
+                  <div className="ws-actions"><button className="btn primary sm" onClick={apply}>Apply</button><button className="btn sm" onClick={() => setFix(null)}>Dismiss</button></div></>)
+                  : <p>{name} couldn't make a safe fix. {fix.problems[0] ?? ""}</p>}</div>)}
+            </div>
+          </>) : (<div className="ws-hint"><Sparkles size={18} /><b>Click a Lem to set it up</b><p className="muted">Or add one with "Add a Lem". {hint ?? ""}</p></div>)}
+        </aside>
       </div>
 
-      {err && <div className="ws-err" role="alert">{err}</div>}
-      {saved && wf && !dirty && !running && (
-        <div className="ws-rehearse"><Rehearsal key={`${wf}-${spec.meta.name}-${JSON.stringify(spec).length}`} id={wf} name={spec.meta.name} onLive={() => { setStatus("active"); data.refresh(); open(wf); }} /></div>)}
-
-      <footer className="ws-strip" aria-label="How it is running">
-        <b>How it is running</b>
-        {!wf ? <span className="muted">Save it first. Its runs will show up here.</span> : recent.length === 0 ? <span className="muted">No runs yet.</span> :
-          recent.map((r) => (<span key={r.id} className={`run ${r.status === "failed" ? "bad" : r.status === "succeeded" || r.status === "success" ? "ok" : ""}`} title={r.status === "failed" ? plainError(r.error_code) : r.status}>
-            <i />{r.status === "failed" ? plainError(r.error_code) : r.status}<small>{ago(r.created_at)}</small></span>))}
-        <span className="grow" />
-        <button className="btn link" disabled title="Email alerts come in a later phase"><Bell size={13} />Email me when it fails <span className="tag soon">Coming soon</span></button>
-      </footer>
-
-      <aside className="ws-nora" aria-label={`${name}, your companion`}>
-        <img src={portrait} alt="" />
-        <span>{hint ?? `Click a Lem to set it up. I can fix one if it gets stuck.`}</span>
-      </aside>
+      <div className="ws-nora" aria-label={`${name}, your companion`}><img src={portrait} alt="" /><span><b>Ask {name}</b><small>{hint ?? "I'm here to help"}</small></span></div>
     </div>);
 }
