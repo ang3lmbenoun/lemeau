@@ -369,3 +369,4 @@ h1, h2, h3 { color: var(--ink); margin: 0; font-weight: 600; }
 .flow:has(.point) { padding-top: 54px; }
 .f-call { font-size: 11.5px; line-height: 1.35; color: #8A5A00; background: #FFF5DD; border-radius: 8px; padding: 5px 7px; }
 .bad-conn { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tpl.click { cursor: pointer; } .tpl.click:hover, .tpl.click:focus-visible { box-shadow: 0 0 0 3px var(--primary-soft); outline: none; }

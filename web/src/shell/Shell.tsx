@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Bell, BookOpen, ChevronRight, CircleAlert, Clock, Cog, FileText, GitBranch, LayoutGrid, LogOut, Plug, Plus, Search, Settings as Gear, Workflow } from "lucide-react";
+import { AlertTriangle, Bell, BookOpen, ChevronRight, CircleAlert, Clock, Cog, FileText, GitBranch, LayoutGrid, LogOut, Plug, Plus, Search, Settings as Gear, Sparkles, Workflow } from "lucide-react";
 import { CompanionPanel } from "../components/CompanionPanel";
 import { Logo } from "../components/Logo";
 import { portraitUrl } from "../portraits";
@@ -16,6 +16,7 @@ import type { Companion, ProfileResponse } from "../types";
 
 const NAV = [
   { id: "overview", label: "Overview", Icon: LayoutGrid },
+  { id: "build", label: "Build", Icon: Sparkles },
   { id: "automations", label: "Automations", Icon: Workflow },
   { id: "knowledge", label: "Knowledge", Icon: BookOpen },
   { id: "operations", label: "Operations", Icon: Clock },
@@ -23,7 +24,7 @@ const NAV = [
   { id: "templates", label: "Templates", Icon: FileText },
   { id: "settings", label: "Settings", Icon: Gear },
 ] as const;
-type Page = (typeof NAV)[number]["id"] | "build";
+type Page = (typeof NAV)[number]["id"];
 
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
@@ -52,7 +53,9 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
   }, []);
   const who = profile.profile.preferred_name ?? email.split("@")[0];
   const attention = needsAttention(data);
-  const go = (p: string) => { setWfId(null); setPage(p as Page); };
+  const [seed, setSeed] = useState<string | null>(null);
+  const go = (p: string) => { setWfId(null); setSeed(null); setPage(p as Page); };
+  const startBuild = (sentence: string) => { setWfId(null); setSeed(sentence); setPage("build"); };
   const open = (id: string) => { setWfId(id); setPage("automations"); };
   const create = () => go("build");
 
@@ -93,13 +96,13 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
           </div>
         </header>
         <main className="main" id="main">
-          {page === "overview" && <Overview data={data} who={who} ask={ask} focusKey={focusKey} go={go} open={open} />}
-          {page === "build" && <Build name={companion.name} portrait={companion.avatar.portrait} open={open} go={go} />}
+          {page === "overview" && <Overview data={data} who={who} build={startBuild} focusKey={focusKey} go={go} open={open} />}
+          {page === "build" && <Build name={companion.name} portrait={companion.avatar.portrait} seed={seed} open={open} go={go} />}
           {page === "automations" && (wfId ? <WorkflowView id={wfId} back={() => setWfId(null)} /> : <Automations data={data} open={open} />)}
           {page === "operations" && <Operations data={data} open={open} />}
           {page === "connections" && <Connections data={data} />}
-          {page === "knowledge" && <Soon title="Knowledge" text="Notes, documents and examples your companion can learn from. Planned for Phase 3." />}
-          {page === "templates" && <Soon title="Templates" text="Ready-made workflows you can install in one click. Planned for Phase 3, together with the canvas." />}
+          {page === "knowledge" && <Soon title="Knowledge" text="Notes, documents and examples your companion can learn from. Coming later." />}
+          {page === "templates" && <Soon title="Templates" text="More ready-made workflows are coming. For now, start from the Build page or the template cards on Overview." />}
           {page === "settings" && <Settings email={email} onEdit={onEdit} onLogout={onLogout} />}
         </main>
         <CompanionPanel companion={companion} profile={profile} onProfile={onProfile} onEdit={onEdit} inputRef={input}

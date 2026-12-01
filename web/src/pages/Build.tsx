@@ -20,7 +20,7 @@ function nodeOf(path: string, nodes: SpecNode[]): SpecNode | undefined {
   return nodes.find((n) => n.id === base) ?? (base === "trigger" ? nodes[0] : m ? nodes[Number(m[1]) + 1] : undefined);
 }
 
-export function Build({ name, portrait, open, go }: { name: string; portrait?: string; open: (id: string) => void; go: (p: string) => void }) {
+export function Build({ name, portrait, seed, open, go }: { name: string; portrait?: string; seed?: string | null; open: (id: string) => void; go: (p: string) => void }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -35,6 +35,7 @@ export function Build({ name, portrait, open, go }: { name: string; portrait?: s
   // Starter sentences, and the proposal that was open before a refresh.
   useEffect(() => {
     api.templates().then((r) => r.templates.length && setStarters(r.templates)).catch(() => {});
+    if (seed) { restored.current = true; setMsg(seed); void build(seed); return; }   // a sentence from the Overview starts a fresh build
     api.getDraft().then((r) => {
       restored.current = true;
       if (r.draft) { setMsg(r.draft.message); setP(r.draft.proposal); setAnswers(r.draft.answers ?? {}); }
@@ -69,10 +70,11 @@ export function Build({ name, portrait, open, go }: { name: string; portrait?: s
     say: firstOpen ? `needs a detail here: ${describeNode(firstOpen).needs[0]}` : "Everything is filled in. Read it once, then save.",
   } : undefined;
 
-  async function build() {
-    if (msg.trim().length < 3 || busy) return;
+  async function build(text?: string) {
+    const said = (text ?? msg).trim();
+    if (said.length < 3 || busy) return;
     setBusy(true); setErr(""); setP(null); setAnswers({}); setSaved(null); setMissing(false);
-    try { setP(await api.propose(msg.trim())); }
+    try { setP(await api.propose(said)); }
     catch (e) { setErr(e instanceof ApiError ? e.message : "Couldn't reach the server."); }
     finally { setBusy(false); }
   }

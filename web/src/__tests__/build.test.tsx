@@ -140,3 +140,15 @@ describe("Build: refresh, connections, pointing", () => {
     expect(screen.getByText(/needs a detail here: which words show up/)).toBeTruthy();
   });
 });
+
+describe("Build from the Overview", () => {
+  it("starts building the sentence it was handed, without reopening an old draft", async () => {
+    vi.spyOn(api, "templates").mockResolvedValue({ templates: [] });
+    const old = vi.spyOn(api, "getDraft").mockResolvedValue({ draft: null });
+    const propose = vi.spyOn(api, "propose").mockResolvedValue({ ok: true, tries: 1, plain_summary: "x", spec, needs, problems: [], issues: [] });
+    render(<Build name="Ava" seed="track my job emails" open={() => {}} go={() => {}} />);
+    await screen.findByText("Ava needs 3 answers");
+    expect(propose).toHaveBeenCalledWith("track my job emails");
+    expect(old).not.toHaveBeenCalled();
+  });
+});
