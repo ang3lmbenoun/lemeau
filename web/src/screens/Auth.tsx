@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, Eye, EyeOff, Play } from "lucide-react";
 import { api, ApiError } from "../api";
 import { Logo } from "../components/Logo";
 
@@ -37,6 +37,15 @@ export function Auth({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [demo, setDemo] = useState(false);
+  useEffect(() => { api.authConfig().then((c) => setDemo(!!c.demo)).catch(() => undefined); }, []);
+
+  async function tryDemo() {
+    setBusy(true); setError(""); setNote("");
+    try { await api.guest(); onDone(); }
+    catch (err) { setError(err instanceof ApiError ? err.message : "Could not reach Lemeau. Is it running?"); }
+    finally { setBusy(false); }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -75,8 +84,12 @@ export function Auth({ onDone }: { onDone: () => void }) {
         <button type="button" className="lg-google" onClick={() => { setError(""); setNote("Google sign-in is not available yet."); }}>
           <svg width="17" height="17" viewBox="0 0 48 48" aria-hidden><path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.8-2.1 5.1-4.4 6.7v5.5h7.1c4.2-3.8 6.5-9.5 6.5-16.2z" /><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.1 15.5 46 24 46z" /><path fill="#FBBC05" d="M11.8 28.3c-.4-1.3-.7-2.7-.7-4.3s.3-2.9.7-4.3v-5.7H4.5C3 17 2 20.400 2 24s1 7 2.500 10l7.300-5.700z" /><path fill="#EA4335" d="M24 10.700c3.200 0 6.100 1.100 8.400 3.300l6.300-6.300C34.900 4.100 29.900 2 24 2 15.500 2 8.100 6.900 4.500 14l7.300 5.700c1.700-5.200 6.500-9 12.200-9z" /></svg>
           Continue with Google</button>
+        {demo && (<>
+          <button type="button" className="lg-demo" disabled={busy} onClick={tryDemo}><Play size={14} />Try the demo, no sign-up</button>
+          <div className="lg-demo-hint">Sample emails, nothing is sent. The first load can take a minute.</div></>)}
         <div className="lg-switch">{login ? "New here?" : "Already have an account?"} <button type="button" className="lg-link" onClick={() => { setMode(login ? "register" : "login"); setError(""); setNote(""); }}>{login ? "Create an account" : "Sign in"}</button></div>
       </form>
+      <div className="lg-legal"><a href="#privacy">Privacy</a> · <a href="#terms">Terms</a></div>
     </div>
   );
 }

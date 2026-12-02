@@ -4,12 +4,13 @@ import json
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.config import Settings, get_settings
 from app.auth import current_user
+from app import demo
 from app.explain import explain
 from app import rehearsal
 from app.nodes import IMPLEMENTED_NODES
@@ -102,6 +103,8 @@ def _set_status(db: Engine, wf_id: UUID, status: str, frm: tuple[str, ...]) -> N
 
 @router.post("/workflows/{wf_id}/activate")
 def activate(wf_id: UUID, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db), cfg: Settings = Depends(get_settings)):
+    if demo.is_guest(db, user_id):
+        raise HTTPException(403, {"code": "demo.rehearsal_only", "message": "The demo can rehearse a workflow but not run it live. Create a free account to go live."})
     with db.connect() as c:
         row = c.execute(text("SELECT v.spec FROM workflows w JOIN workflow_versions v ON v.id=w.current_version_id "
                              "WHERE w.id=:w AND w.user_id=:u"), {"w": wf_id, "u": user_id}).first()
@@ -123,15 +126,22 @@ def activate(wf_id: UUID, user_id: UUID = Depends(current_user), db: Engine = De
 
 
 @router.post("/workflows/{wf_id}/rehearse", status_code=202)
-def rehearse(wf_id: UUID, body: dict | None = None, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
+def rehearse(wf_id: UUID, background: BackgroundTasks, body: dict | None = None, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
     _mine(db, wf_id, user_id)
     payloads = (body or {}).get("payloads")
     if payloads is not None and (not isinstance(payloads, list) or not all(isinstance(p, dict) for p in payloads)):
         raise HTTPException(422, {"code": "rehearsal.bad_payloads", "message": "payloads must be a list of objects"})
+    guest = demo.is_guest(db, user_id)
+    if guest:
+        from app.routes_chat import over_limit
+        if over_limit(("rehearse", user_id)):
+            raise HTTPException(429, {"code": "demo.slow_down", "message": "That is a lot of rehearsals. Give it a minute."})
     try:
         rid = rehearsal.start(db, wf_id, payloads)
     except rehearsal.RehearsalError as exc:
         raise HTTPException(422 if exc.code != "workflow.not_found" else 404, {"code": exc.code, "message": exc.message})
+    if guest:       # the public demo has no separate worker, so the API process runs the rehearsal itself
+        background.add_task(demo.run_inline)
     return {"rehearsal_id": str(rid)}
 
 

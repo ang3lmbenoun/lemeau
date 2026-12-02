@@ -7,6 +7,7 @@ from sqlalchemy.engine import Engine
 
 from app import google_oauth as g
 from app.auth import current_user
+from app.demo import real_account_only
 from app.config import Settings, get_settings
 from app.engine.errors import StepError
 from app.nodes import llm
@@ -25,7 +26,7 @@ class LlmIn(BaseModel):
 
 
 @router.post("/connections/llm/check")
-def llm_check(body: LlmIn, _user=Depends(current_user), http: httpx.Client = Depends(get_http)):
+def llm_check(body: LlmIn, _user=Depends(real_account_only("Connecting your own AI model")), http: httpx.Client = Depends(get_http)):
     """Proves the key works by listing the provider's models. Spends no tokens and stores nothing."""
     try:
         return {"ok": True, "models": llm.list_models(http, body.provider, body.api_key.get_secret_value(), body.base_url)}

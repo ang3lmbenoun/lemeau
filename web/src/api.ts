@@ -24,7 +24,11 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 const body = (v: unknown) => JSON.stringify(v);
 
 export const api = {
-  me: () => call<{ id: string; email: string }>("/auth/me"),
+  me: () => call<{ id: string; email: string; guest: boolean; guest_expires_at: string | null }>("/auth/me"),
+  authConfig: () => call<{ demo: boolean; signup: boolean }>("/auth/config"),
+  guest: () => call<{ user: { id: string; email: string } }>("/auth/guest", { method: "POST" }),
+  deleteMe: (confirm: string) => call<{ ok: boolean }>("/auth/me", { method: "DELETE", body: body({ confirm }) }),
+  feedback: (message: string, page: string) => call<{ ok: boolean }>("/feedback", { method: "POST", body: body({ message, page }) }),
   login: (email: string, password: string) => call<{ user: { id: string; email: string } }>("/auth/login", { method: "POST", body: body({ email, password }) }),
   register: (email: string, password: string) => call<{ user: { id: string; email: string } }>("/auth/register", { method: "POST", body: body({ email, password }) }),
   logout: () => call<{ ok: boolean }>("/auth/logout", { method: "POST" }),

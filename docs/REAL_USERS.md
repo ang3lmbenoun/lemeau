@@ -25,3 +25,9 @@ Blockers to fix first, in this order:
 
 ## Order of work
 Canvas + rehearsal UI (Phase 3) -> blockers 1-3 -> Stage 1 demo -> blockers 4-8 -> invite people.
+
+
+## Progress (2026-12-01)
+- Demo mode built: `LEMEAU_DEMO=true` shows "Try the demo" on the sign-in screen. A guest gets Nora, a ready job tracker and 4 sample emails; rehearsal only (no activate, no Google/Slack connect, no live AI). The AI reading step answers from a fixed table. Guests expire after `LEMEAU_GUEST_HOURS` and cascade-delete; capped by `LEMEAU_MAX_GUESTS` and 10 sessions per address per hour.
+- Privacy and terms pages (`#privacy`, `#terms`), in-app feedback box (stored in the `feedback` table), and Delete my data (Settings, `DELETE /auth/me`) are in. Set `VITE_CONTACT_EMAIL` at build time to show a contact line. The texts are plain-language drafts; read them before a public launch.
+- Still open: Redis-backed rate limits (current limits reset on restart and are per process), hosting on Render with HTTPS, Google consent screen out of Testing, an email path that works on Render (SMTP ports are blocked there).

@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     lemeau_allow_signup: bool = True      # local dev: anyone who can reach the API may register; set false once your account exists
     lemeau_session_days: int = 30
     lemeau_cookie_secure: bool = False    # set true when served over HTTPS (Render)
+    lemeau_demo: bool = False             # public demo: anyone may open a guest session with sample data (rehearsal only, no Google)
+    lemeau_guest_hours: int = 24          # a guest session and its data are deleted after this long
+    lemeau_max_guests: int = 300          # live guest accounts at once; protects a free database
     google_testing_mode: bool = True      # Testing status: refresh tokens expire after 7 days
 
     @property

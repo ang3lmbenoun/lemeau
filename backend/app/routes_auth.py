@@ -10,6 +10,7 @@ from sqlalchemy.engine import Engine
 
 from app.auth import COOKIE, MIN_PASSWORD, create_session, current_user, end_session, hash_password, throttle, verify_password, _token_from
 from app.config import Settings, get_settings
+from app import demo
 from app.routes_oauth import get_db
 
 router = APIRouter(prefix="/auth")
@@ -84,5 +85,47 @@ def logout(request: Request, response: Response, db: Engine = Depends(get_db)):
 @router.get("/me")
 def me(user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
     with db.connect() as c:
-        email = c.execute(text("SELECT email FROM users WHERE id=:i"), {"i": user_id}).scalar()
-    return {"id": str(user_id), "email": email}
+        row = c.execute(text("SELECT email, is_guest, guest_expires_at FROM users WHERE id=:i"), {"i": user_id}).first()
+    return {"id": str(user_id), "email": row.email, "guest": bool(row.is_guest),
+            "guest_expires_at": row.guest_expires_at.isoformat() if row.guest_expires_at else None}
+
+
+class DeleteIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirm: str
+
+
+@router.delete("/me")
+def delete_me(body: DeleteIn, response: Response, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
+    """Delete my data: the account, its workflows, runs, connections, notifications and sessions. Cannot be undone."""
+    if body.confirm.strip().lower() != "delete my data":
+        raise HTTPException(422, {"code": "account.confirm", "message": "Type \"delete my data\" to confirm."})
+    with db.begin() as c:
+        c.execute(text("DELETE FROM users WHERE id=:i"), {"i": user_id})
+    response.delete_cookie(COOKIE, path="/")
+    return {"ok": True}
+
+
+@router.get("/config")
+def public_config(cfg: Settings = Depends(get_settings)):
+    """What the sign-in screen needs to know before anyone is signed in."""
+    return {"demo": cfg.lemeau_demo, "signup": cfg.lemeau_allow_signup}
+
+
+_guest_hits: dict[str, list[float]] = {}
+
+
+@router.post("/guest")
+def guest(request: Request, response: Response, db: Engine = Depends(get_db), cfg: Settings = Depends(get_settings)):
+    """Open a demo session: sample emails and a ready job tracker, rehearsal only. No email, no Google."""
+    import time
+    if not cfg.lemeau_demo:
+        raise HTTPException(404, {"code": "demo.off", "message": "The demo is not switched on here."})
+    ip = request.client.host if request.client else "?"
+    now = time.time()
+    hits = [t for t in _guest_hits.get(ip, []) if now - t < 3600]
+    if len(hits) >= 10:
+        raise HTTPException(429, {"code": "demo.slow_down", "message": "Too many demo sessions from here. Try again later."})
+    _guest_hits[ip] = hits + [now]
+    uid, email = demo.create_guest(db, cfg)
+    return _issue(response, db, cfg, uid, email)

@@ -11,6 +11,7 @@ from app.routes_companion import router as companion_router
 from app.routes_llm import router as llm_router
 from app.routes_oauth import router as oauth_router
 from app.routes_workflows import router as workflows_router
+from app.routes_feedback import router as feedback_router
 
 app = FastAPI(title="Lemeau API", version="0.1.0")
 app.include_router(oauth_router)
@@ -22,6 +23,7 @@ app.include_router(chat_router)
 app.include_router(brain_router)
 app.include_router(llm_router)
 app.include_router(workflows_router)
+app.include_router(feedback_router)
 
 
 @app.get("/health")

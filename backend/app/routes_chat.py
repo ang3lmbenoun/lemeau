@@ -15,6 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.auth import current_user
+from app.demo import real_account_only
 from app.chat import MAX_HISTORY, MAX_MESSAGE_CHARS, converse
 from app.config import Settings, get_settings
 from app.engine.errors import StepError
@@ -69,7 +70,7 @@ def _save(db: Engine, user_id: UUID, thread: str, role: str, content: str, paylo
 
 
 @router.post("")
-def chat(body: ChatIn, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db),
+def chat(body: ChatIn, user_id: UUID = Depends(real_account_only("Chatting with Nora")), db: Engine = Depends(get_db),
          cfg: Settings = Depends(get_settings), client_factory: Callable = Depends(get_chat_client)):
     with db.connect() as c:
         row = c.execute(text("SELECT name, tone, emoji, generation, tone_notes FROM companions WHERE user_id=:u"), {"u": user_id}).first()

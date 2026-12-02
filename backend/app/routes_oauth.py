@@ -55,10 +55,22 @@ def _page(title: str, body: str, status: int = 200) -> HTMLResponse:
     return HTMLResponse(html, status_code=status)
 
 
+def _guest_blocked(request: Request, db: Engine = Depends(get_db)) -> UUID:
+    from app.demo import is_guest
+    uid = _user(request, db)
+    if is_guest(db, uid):
+        raise HTTPException(403, {"code": "demo.not_in_demo", "message": "Connecting apps is switched off in the demo. Create a free account to connect your own."})
+    return uid
+
+
 @router.get("/oauth/google/start")
 def google_start(request: Request, cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto), db: Engine = Depends(get_db)):
-    if _signed_in(request, db) is None:
+    uid = _signed_in(request, db)
+    if uid is None:
         return _page("Sign in to Lemeau first", "Open Lemeau, sign in, then use Connections to connect Google.", 401)
+    from app.demo import is_guest
+    if is_guest(db, uid):
+        return _page("Not in the demo", "Connecting Google is switched off in the demo. Create a free account to connect your own.", 403)
     if not cfg.google_client_id or not cfg.google_client_secret:
         return _page("Google is not set up", "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your .env file, then restart the API.", 500)
     return RedirectResponse(g.build_auth_url(cfg, crypto.make_state()), status_code=302)
@@ -97,7 +109,7 @@ def list_credentials(user_id: UUID = Depends(_user), db: Engine = Depends(get_db
 
 
 @router.post("/credentials/slack/connect")
-def slack_connect(user_id: UUID = Depends(_user), cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto),
+def slack_connect(user_id: UUID = Depends(_guest_blocked), cfg: Settings = Depends(get_settings), crypto: Crypto = Depends(get_crypto),
                   db: Engine = Depends(get_db), http: httpx.Client = Depends(get_http)):
     """Check SLACK_BOT_TOKEN from .env against Slack and store it encrypted."""
     from fastapi import HTTPException

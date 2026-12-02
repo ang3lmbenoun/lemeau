@@ -31,8 +31,8 @@ type Page = (typeof NAV)[number]["id"];
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
-export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }: {
-  email: string; companion: Companion; profile: ProfileResponse;
+export function Shell({ email, guest = null, companion, profile, onEdit, onProfile, onLogout }: {
+  email: string; guest?: { expires: string | null } | null; companion: Companion; profile: ProfileResponse;
   onEdit: () => void; onProfile: (p: ProfileResponse) => void; onLogout: () => void;
 }) {
   const [page, setPage] = useState<Page>("overview");
@@ -102,6 +102,11 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
           </div>
         </header>
         <main className="main" id="main">
+          {guest && (
+            <div className="demo-bar" role="status">
+              <span><b>Demo.</b> Sample emails, nothing is sent{guest.expires ? `, and this session ends ${new Date(guest.expires).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}` : ""}.</span>
+              <button className="btn primary" onClick={onLogout}>Create a free account</button>
+            </div>)}
           {page === "overview" && <Overview data={data} who={who} build={startBuild} focusKey={focusKey} go={go} open={open} workspace={() => workspace(null)} />}
           {page === "build" && <Build name={companion.name} portrait={companion.avatar.portrait} seed={seed} open={open} go={go} workspace={workspace} />}
           {page === "automations" && (wfId ? <WorkflowView id={wfId} back={() => setWfId(null)} edit={workspace} /> : <Automations data={data} open={open} />)}
@@ -109,7 +114,7 @@ export function Shell({ email, companion, profile, onEdit, onProfile, onLogout }
           {page === "connections" && <Connections data={data} refresh={data.refresh} />}
           {page === "knowledge" && <Soon title="Knowledge" text="Notes, documents and examples your companion can learn from. Coming later." />}
           {page === "templates" && <Soon title="Templates" text="More ready-made workflows are coming. For now, start from the Build page or the template cards on Overview." />}
-          {page === "settings" && <Settings email={email} onEdit={onEdit} onLogout={onLogout} />}
+          {page === "settings" && <Settings email={email} guest={!!guest} onEdit={onEdit} onLogout={onLogout} />}
         </main>
         <CompanionPanel companion={companion} profile={profile} onProfile={onProfile} onEdit={onEdit} inputRef={input}
           outbox={outbox} clearOutbox={() => setOutbox(null)} data={data} attention={attention} go={go}

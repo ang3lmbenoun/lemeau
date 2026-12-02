@@ -11,6 +11,7 @@ from sqlalchemy.engine import Engine
 
 from app import brain
 from app.auth import current_user
+from app.demo import real_account_only
 from app.config import Settings, get_settings
 from app.engine.errors import StepError
 from app.routes_chat import get_chat_client, over_limit
@@ -27,7 +28,7 @@ class ProposeIn(BaseModel):
 
 
 @router.post("/propose")
-def propose(body: ProposeIn, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db),
+def propose(body: ProposeIn, user_id: UUID = Depends(real_account_only("Nora's live answers")), db: Engine = Depends(get_db),
             cfg: Settings = Depends(get_settings), client_factory: Callable = Depends(get_chat_client)):
     """Turn a sentence into a validated workflow proposal. Saves nothing: the app shows it, the user confirms,
     then the existing POST /workflows creates it."""
@@ -89,7 +90,7 @@ class FixIn(BaseModel):
 
 
 @router.post("/fix")
-def fix(body: FixIn, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db),
+def fix(body: FixIn, user_id: UUID = Depends(real_account_only("Nora's live answers")), db: Engine = Depends(get_db),
         cfg: Settings = Depends(get_settings), client_factory: Callable = Depends(get_chat_client)):
     """Nora looks at the workflow the person is editing and proposes a corrected version. Saves nothing; the person reviews it."""
     if over_limit(("brain", user_id)):

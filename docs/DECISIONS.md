@@ -90,3 +90,7 @@ NVIDIA's free model list kept changing (model_not_found). `AI_PROVIDER=gemini` u
 - Failed live runs (not rehearsals) become one message each. A scheduled task scans every 30 seconds, so the worker needs no change and a crash loses nothing.
 - Email uses plain SMTP so any free service works. The Gmail connection stays read-only (no send scope on purpose). One email per workflow per hour.
 - Error text lives in a lookup table (app/explain.py), not in an AI call: it is predictable, free and testable. Unknown codes get a safe fallback.
+
+
+## 2026-12-01: public demo is a guest session, not real Gmail
+Google caps unverified apps at 100 new users for life, and Gmail needs a security assessment before public use. So strangers try Lemeau through a guest session with sample data. Guests are real users rows (`is_guest`), so every route stays scoped by `user_id` and nothing needs a special code path except four guards (activate, connect, live AI, chat). The engine runs inside the API process for guests, so the demo needs no Celery worker on a free host. Real accounts stay invite-only until verification is worth the effort.

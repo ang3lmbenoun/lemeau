@@ -25,6 +25,9 @@ def build_handlers(db, crypto, cfg, http):
         return post_message(http, blob["bot_token"], ctx.params, ctx.idempotency_key)
 
     def ai_extract(ctx):
+        from app.demo import canned_extract, is_guest
+        if is_guest(db, ctx.user_id):       # the demo never calls a model
+            return canned_extract(ctx.params)
         if cfg.ai_provider == "gemini":
             asked = ctx.params.get("model") or ""
             model = asked if asked.startswith("gemini") else cfg.gemini_model
