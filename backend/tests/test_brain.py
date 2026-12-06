@@ -174,7 +174,7 @@ def test_each_starter_shape_is_accepted_by_the_checks(env, name, extract, sheet,
 
 def test_templates_are_listed_and_matching_hints_reach_the_prompt(env):
     c, fake, h, wf1 = env
-    assert {t["id"] for t in c.get("/brain/templates").json()["templates"]} == {"job-tracker", "invoices", "urgent-alert", "bakery-orders"}
+    assert {t["id"] for t in c.get("/brain/templates").json()["templates"]} == {"job-tracker", "invoices", "urgent-alert", "bakery-orders", "property-requests", "social-ideas"}
     fake.responses = [reply(good(wf1))]
     c.post("/brain/propose", json={"message": "save each cake order with the pickup date"}, headers=h)
     prompt = fake.requests[0]["messages"][0]["content"]

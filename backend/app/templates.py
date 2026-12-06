@@ -23,6 +23,14 @@ TEMPLATES = [
      "sentence": "When a new order email arrives, pull out the customer, the items and the pickup date, add it to my Orders sheet, and post it in my Slack orders channel.",
      "keywords": {"order", "orders", "bakery", "customer", "pickup", "cake", "cakes", "items", "shop"},
      "hint": "gmail.new_message -> ai.extract (customer, items, pickup_date) -> sheets.upsert_row -> slack.post_message"},
+    {"id": "property-requests", "title": "Property requests",
+     "sentence": "When a tenant emails a maintenance request, pull out the unit, the problem and how urgent it is, add it to my Requests sheet, and tell me in Slack.",
+     "keywords": {"tenant", "tenants", "property", "maintenance", "repair", "unit", "landlord", "rent", "request", "requests"},
+     "hint": "gmail.new_message -> ai.extract (unit, problem, urgency) -> sheets.upsert_row -> slack.post_message"},
+    {"id": "social-ideas", "title": "Social post ideas",
+     "sentence": "When I email myself a post idea, pull out the platform, the topic and the hook, add it to my Content Calendar sheet, and tell me in Slack.",
+     "keywords": {"social", "post", "posts", "content", "calendar", "instagram", "tiktok", "linkedin", "idea", "ideas", "hook"},
+     "hint": "gmail.new_message -> ai.extract (platform, topic, hook) -> sheets.upsert_row -> slack.post_message"},
 ]
 
 

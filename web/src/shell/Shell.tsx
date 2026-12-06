@@ -12,6 +12,7 @@ import { Connections } from "../pages/Connections";
 import { Operations } from "../pages/Operations";
 import { Overview } from "../pages/Overview";
 import { Settings } from "../pages/Settings";
+import { Templates } from "../pages/Templates";
 import { Soon } from "../pages/Soon";
 import { WorkflowView } from "../pages/WorkflowView";
 import { Workspace } from "../pages/Workspace";
@@ -125,7 +126,7 @@ export function Shell({ email, guest = null, companion, profile, onEdit, onProfi
           {page === "operations" && <Operations data={data} open={open} />}
           {page === "connections" && <Connections data={data} refresh={data.refresh} />}
           {page === "knowledge" && <Soon title="Knowledge" text="Notes, documents and examples your companion can learn from. Coming later." />}
-          {page === "templates" && <Soon title="Templates" text="More ready-made workflows are coming. For now, start from the Build page or the template cards on Overview." />}
+          {page === "templates" && <Templates name={companion.name} build={startBuild} />}
           {page === "settings" && <Settings email={email} guest={!!guest} onEdit={onEdit} onLogout={onLogout} />}
         </main>
         <CompanionPanel companion={companion} profile={profile} onProfile={onProfile} onEdit={onEdit} inputRef={input}
