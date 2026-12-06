@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Volume2, VolumeX, ArrowLeft, ChevronDown, ArrowLeftToLine, ArrowRightToLine, FlaskConical, Plus, Save, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
+import { AlertCircle, ChevronUp, Clock, History, Layers, XCircle, Volume2, VolumeX, ArrowLeft, ChevronDown, ArrowLeftToLine, ArrowRightToLine, FlaskConical, Plus, Save, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { ApiError, api } from "../api";
 import { Logo } from "../components/Logo";
 import { Nudge } from "../components/Nudge";
@@ -72,6 +72,7 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
   const problems = useMemo(() => blockers(spec, label), [spec]);
   const running = status === "active";
   const [snd, setSnd] = useState(soundOn());
+  const [pill, setPill] = useState(true);
   const [hushed, setHushed] = useState<string[]>([]);
   const needsOf = (n: (typeof nodes)[number]) => JSON.stringify(n.params ?? {}).includes("<ASK:") ? "is missing a setting" : lemOf(n.type)?.provider && !n.credential ? "needs a connection" : null;
   const nudged = nodes.find((n) => needsOf(n) && !hushed.includes(n.id) && n.id !== sel) ?? null;
@@ -124,6 +125,7 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
         <button className="icon-btn" aria-label={snd ? "Mute sound" : "Unmute sound"} title={snd ? "Sound on" : "Sound off"} onClick={() => { setSound(!snd); setSnd(!snd); }}>{snd ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
         <span className="env"><i />{running ? "Live" : saved && !dirty ? "Rehearsal" : "Draft"}<ChevronDown size={14} /></span>
         <button className="btn" disabled={busy || running || problems.length > 0 || !dirty} onClick={save} title={problems[0] ?? ""}><Save size={14} />{busy ? "Saving…" : "Save"}</button>
+        <button className="btn" disabled={busy || running} onClick={() => (dirty && problems.length === 0 ? save() : rehearseRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }))}><FlaskConical size={14} />Rehearse</button>
         <button className="btn primary" disabled={!saved || dirty || running} title={!saved || dirty ? "Save first, then rehearse" : ""}
           onClick={() => rehearseRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>Publish</button>
       </header>
@@ -144,10 +146,13 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
             </div>
             <input ref={sumRef} className="ws-sum" aria-label="What it does" value={summary} maxLength={200} placeholder="Say what it does in one sentence"
               onChange={(e) => change({ ...spec, meta: { ...spec.meta, plain_summary: e.target.value } })} />
+            <div className="ws-meta"><span><FlaskConical size={13} />{wf ? `Version ${version}` : "Not saved yet"}</span>
+              {recent[0] && <span><Clock size={13} />Last run {ago(recent[0].created_at)}</span>}
+              <button className="btn link" onClick={() => setTab("versions")}><History size={13} />Version history</button></div>
             {running && <p className="muted ws-note">It is live. Pause it from Automations to edit.</p>}
 
             {tab === "overview" ? (<>
-              <div className="ws-nora-box"><Sparkles size={16} /><div><b>{name}'s understanding</b><p>{summary || "Add a Lem to begin. I will describe the workflow here in plain words."}</p></div>
+              <div className="ws-nora-box"><img src={portrait} alt="" /><div><b>{name} understands this workflow</b><p>{summary || "Add a Lem to begin. I will describe the workflow here in plain words."}</p></div>
                 <button className="btn" onClick={() => sumRef.current?.focus()}>Edit with {name}</button></div>
 
               <ol className={`ws-row ${zap ? "all-zap" : ""}`} aria-label="Your Lems">
@@ -171,8 +176,8 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
 
               <h3 className="ws-h3">Workflow insights</h3>
               <div className="ws-insights">
-                <div><b>{nodes.length}</b><span>Lems</span></div><div><b>{needsCount}</b><span>Need you</span></div>
-                <div><b>{recent.length}</b><span>Recent runs</span></div><div><b>{failed}</b><span>Failed</span></div></div>
+                <div><Layers size={18} /><span><b>{nodes.length}</b>Lems</span></div><div className={needsCount ? "warn" : ""}><AlertCircle size={18} /><span><b>{needsCount}</b>Need you</span></div>
+                <div><Clock size={18} /><span><b>{recent.length}</b>Recent runs</span></div><div className={failed ? "bad" : ""}><XCircle size={18} /><span><b>{failed}</b>Failed</span></div></div>
 
               {saved && wf && !dirty && !running && (<div ref={rehearseRef}><h3 className="ws-h3"><FlaskConical size={14} />Rehearsal</h3>
                 <Rehearsal key={`${wf}-${JSON.stringify(spec).length}`} id={wf} name={spec.meta.name} onLive={() => { setStatus("active"); data.refresh(); open(wf); }} /></div>)}
@@ -231,6 +236,6 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
         </aside>
       </div>
 
-      <div className="ws-nora" aria-label={`${name}, your companion`}><img src={portrait} alt="" /><span><b>Ask {name}</b><small>{hint ?? "I'm here to help"}</small></span></div>
+      <button className={`ws-nora ${pill ? "" : "min"}`} aria-expanded={pill} aria-label={`${name}, your companion`} onClick={() => setPill(!pill)}><img src={portrait} alt="" />{pill && <span><b>{name}</b><small>{hint ?? "I'm here to help"}</small></span>}{pill && <ChevronUp size={15} />}</button>
     </div>);
 }

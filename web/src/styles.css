@@ -501,3 +501,29 @@ h1, h2, h3 { color: var(--ink); margin: 0; font-weight: 600; }
 .nudge-x { position: absolute; top: 6px; right: 6px; border: 0; background: none; cursor: pointer; color: var(--muted, #777); padding: 2px; }
 @keyframes nudge-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .nudge { animation: none; } }
+
+/* Workflow page, v3 (Angel's reference) */
+.lemcard { width: 176px; padding: 13px 14px; gap: 5px; border-radius: 14px; }
+.lemcard .lem-tile { width: 42px; height: 42px; border-radius: 12px; margin-bottom: 4px; }
+.lemcard b { font-size: 14px; }
+.lem-li { margin: 0; }
+.lk { width: 40px; margin: 0 -1px; background: none; height: 14px; border-bottom: 0; }
+.lk::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: var(--primary-border); border-radius: 2px; }
+.lk::after { content: ""; position: absolute; left: -3px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 34px 0 0 var(--primary); }
+.lk .zap { top: 4px; }
+.lk.dim::before { background: repeating-linear-gradient(90deg, var(--primary-border) 0 4px, transparent 4px 8px); } .lk.dim::after { display: none; }
+.lemcard.trigger { border-top: 1px solid var(--line); }
+.lemcard.on { border-color: var(--primary); }
+.ws-meta { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+.ws-meta span, .ws-meta .btn { display: inline-flex; align-items: center; gap: 5px; }
+.ws-meta .btn { margin-left: auto; padding: 0; font-size: 12px; }
+.ws-nora-box { background: linear-gradient(90deg, #F5F1FF, #FBF9FF); border: 1px solid var(--primary-border); align-items: center; }
+.ws-nora-box img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; flex: none; }
+.ws-nora-box b { text-transform: uppercase; letter-spacing: .07em; font-size: 10.5px; color: var(--muted); }
+.ws-insights { grid-template-columns: repeat(4, 1fr); }
+.ws-insights > div { display: flex; align-items: center; gap: 10px; color: var(--primary); }
+.ws-insights > div span { color: var(--muted); font-size: 12px; } .ws-insights > div span b { font-size: 20px; margin-right: 6px; display: inline; }
+.ws-insights > div.warn { color: #B26A10; } .ws-insights > div.bad { color: #B3261E; }
+.ws-nora { cursor: pointer; font: inherit; text-align: left; color: inherit; transition: padding .2s; }
+.ws-nora.min { padding: 4px; } .ws-nora.min img { width: 40px; height: 40px; }
+@media (max-width: 900px) { .ws-insights { grid-template-columns: repeat(2, 1fr); } }
