@@ -9,13 +9,15 @@ export function Rehearsal({ id, name, onLive }: { id: string; name: string; onLi
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState(false);
+  const [samples, setSamples] = useState<Record<string, unknown>[]>([]);
+  useEffect(() => { api.sampleEmails(id).then((r) => setSamples(r.samples)).catch(() => undefined); }, [id]);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
 
-  async function run() {
+  async function run(payloads?: Record<string, unknown>[]) {
     setBusy(true); setErr(""); setRep({ status: "running", headline: "Rehearsing…", items: [] });
     try {
-      await api.rehearse(id);
+      await api.rehearse(id, payloads);
       for (let i = 0; i < 40 && alive.current; i++) {
         await new Promise((r) => setTimeout(r, 1500));
         const r = await api.rehearsal(id);
@@ -39,6 +41,7 @@ export function Rehearsal({ id, name, onLive }: { id: string; name: string; onLi
         <b style={{ color: "var(--ink)", display: "flex", gap: 7, alignItems: "center" }}><CheckCircle2 size={16} color="var(--ok)" />It's on. {name} is watching it.</b>
       ) : (<>
         {!rep && <button className="btn" onClick={() => void run()} disabled={busy}><PlayCircle size={15} /> Rehearse (nothing is sent)</button>}
+        {!rep && samples.length > 0 && <button className="btn" style={{ marginLeft: 8 }} onClick={() => void run(samples)} disabled={busy}>Rehearse with {samples.length} sample emails</button>}
         {rep?.status === "running" && <div className="muted" role="status">Rehearsing with sample data. Nothing is being sent…</div>}
         {done && (
           <div className="panel" role="status">
@@ -50,6 +53,7 @@ export function Rehearsal({ id, name, onLive }: { id: string; name: string; onLi
             <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
               {rep.status === "passed" && <button className="btn primary" onClick={() => void turnOn()} disabled={busy}>Turn it on</button>}
               <button className="btn" onClick={() => void run()} disabled={busy}>Rehearse again</button>
+              {samples.length > 0 && <button className="btn" onClick={() => void run(samples)} disabled={busy}>Try sample emails</button>}
             </div>
           </div>)}
       </>)}

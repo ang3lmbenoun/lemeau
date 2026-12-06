@@ -218,3 +218,10 @@ def test_fix_sends_the_current_workflow_and_returns_a_reviewable_proposal(env):
     assert "<workflow>" in sent and "slack_ping" in sent and "I do not know the channel" in sent
     assert TestClient(app).post("/brain/fix", json={"spec": cur}).status_code == 401
     assert c.post("/brain/fix", json={"spec": {"x": "y" * 15000}}, headers=h).status_code == 413
+
+
+def test_sample_emails_follow_the_workflow_name(env):
+    from app.templates import samples_for
+    assert samples_for("Tenant maintenance requests")[0]["subject"] == "Unit 4B sink"
+    assert samples_for("Post ideas for TikTok")[0]["id"] == "sample-s1"
+    assert samples_for("Quarterly taxes") == []

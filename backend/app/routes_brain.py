@@ -79,7 +79,7 @@ def clear_draft(user_id: UUID = Depends(current_user), db: Engine = Depends(get_
 @router.get("/templates")
 def templates():
     """Starter sentences. Each one is a real request the brain can turn into a workflow."""
-    return {"templates": [{"id": t["id"], "title": t["title"], "sentence": t["sentence"]} for t in TEMPLATES]}
+    return {"templates": [{"id": t["id"], "title": t["title"], "sentence": t["sentence"], "sheet": t.get("sheet"), "samples": t.get("samples", [])} for t in TEMPLATES]}
 
 
 class FixIn(BaseModel):

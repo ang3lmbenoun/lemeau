@@ -145,6 +145,15 @@ def rehearse(wf_id: UUID, background: BackgroundTasks, body: dict | None = None,
     return {"rehearsal_id": str(rid)}
 
 
+@router.get("/workflows/{wf_id}/sample-emails")
+def sample_emails(wf_id: UUID, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
+    _mine(db, wf_id, user_id)
+    from app.templates import samples_for
+    with db.connect() as c:
+        name = c.execute(text("SELECT name FROM workflows WHERE id=:w"), {"w": wf_id}).scalar() or ""
+    return {"samples": samples_for(name)}
+
+
 @router.get("/workflows/{wf_id}/rehearsal")
 def latest_rehearsal(wf_id: UUID, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db)):
     _mine(db, wf_id, user_id)

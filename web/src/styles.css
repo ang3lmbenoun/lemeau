@@ -530,3 +530,9 @@ h1, h2, h3 { color: var(--ink); margin: 0; font-weight: 600; }
 .tpl-page h1 { font-family: var(--font-display); font-weight: 500; margin: 0 0 4px; }
 .tpl-page .tpl { display: flex; flex-direction: column; gap: 10px; justify-content: space-between; }
 .tpl-page .tpl p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+.tpl-act { display: flex; gap: 8px; flex-wrap: wrap; }
+.tpl-steps { list-style: none; margin: 4px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+.tpl-steps li { display: flex; gap: 9px; align-items: flex-start; line-height: 1.4; }
+.tpl-steps .tick { flex: none; width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--primary-border); background: var(--card); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.tpl-steps .tick.on { background: var(--primary); border-color: var(--primary); }
+.tpl-sample { color: var(--muted); }
