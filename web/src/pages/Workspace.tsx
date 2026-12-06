@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ArrowLeftToLine, ArrowRightToLine, FlaskConical, Plus, Save, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
+import { Volume2, VolumeX, ArrowLeft, ChevronDown, ArrowLeftToLine, ArrowRightToLine, FlaskConical, Plus, Save, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { ApiError, api } from "../api";
 import { Logo } from "../components/Logo";
+import { Nudge } from "../components/Nudge";
+import { setSound, soundOn, zap as playZap } from "../lib/sound";
 import { Rehearsal } from "../components/Rehearsal";
 import { ago, type Data } from "../lib/data";
 import { lemOf, search, type Field } from "../lib/catalog";
@@ -69,12 +71,16 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
   const picked = nodes.find((n) => n.id === sel) ?? null;
   const problems = useMemo(() => blockers(spec, label), [spec]);
   const running = status === "active";
+  const [snd, setSnd] = useState(soundOn());
+  const [hushed, setHushed] = useState<string[]>([]);
+  const needsOf = (n: (typeof nodes)[number]) => JSON.stringify(n.params ?? {}).includes("<ASK:") ? "is missing a setting" : lemOf(n.type)?.provider && !n.credential ? "needs a connection" : null;
+  const nudged = nodes.find((n) => needsOf(n) && !hushed.includes(n.id) && n.id !== sel) ?? null;
 
   const add = (type: string) => {
     const next = addLem(spec, type);
     if (next === spec) return;
     const id = lemOf(type)?.kind === "trigger" ? next.trigger.id : next.steps[next.steps.length - 1].id;
-    change(next); setSel(id); setPicker(false); setQ(""); setFlash(id); setTimeout(() => setFlash(null), 1100);
+    playZap(); change(next); setSel(id); setPicker(false); setQ(""); setFlash(id); setTimeout(() => setFlash(null), 1100);
   };
 
   async function save() {
@@ -115,6 +121,7 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
         <button className="btn ghost" onClick={back}><ArrowLeft size={14} />Back to Lemeau</button>
         <span className="ws-logo"><Logo small /></span>
         <span className="grow" />
+        <button className="icon-btn" aria-label={snd ? "Mute sound" : "Unmute sound"} title={snd ? "Sound on" : "Sound off"} onClick={() => { setSound(!snd); setSnd(!snd); }}>{snd ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
         <span className="env"><i />{running ? "Live" : saved && !dirty ? "Rehearsal" : "Draft"}<ChevronDown size={14} /></span>
         <button className="btn" disabled={busy || running || problems.length > 0 || !dirty} onClick={save} title={problems[0] ?? ""}><Save size={14} />{busy ? "Saving…" : "Save"}</button>
         <button className="btn primary" disabled={!saved || dirty || running} title={!saved || dirty ? "Save first, then rehearse" : ""}
@@ -146,14 +153,16 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
               <ol className={`ws-row ${zap ? "all-zap" : ""}`} aria-label="Your Lems">
                 {nodes.map((n, i) => { const info = nodeInfo(n.type), trig = i === 0, needs = JSON.stringify(n.params ?? {}).includes("<ASK:") || (lemOf(n.type)?.provider && !n.credential); return (
                   <Fragment key={n.id}>
-                    <li>
+                    <li className="lem-li">
                       <button className={`lemcard ${trig ? "trigger" : ""} ${sel === n.id ? "on" : ""} ${flash === n.id ? "flash" : ""}`} aria-pressed={sel === n.id}
                         onClick={(e) => { e.stopPropagation(); setPicker(false); setSel(sel === n.id ? null : n.id); }}>
                         <span className="lem-tile"><AppMark name={info.mark} size={20} /></span>
                         <b>{i + 1}. {info.label}</b>
                         <span className="lem-sub">{lemOf(n.type)?.plain}</span>
                         <span className={`lem-state ${needs ? "warn" : "ok"}`}><i />{needs ? "Needs you" : "Ready"}</span>
-                      </button></li>
+                      </button>
+                      {nudged?.id === n.id && <Nudge portrait={portrait} name={name} text={`${info.label} ${needsOf(n)}. Open it and I will help.`} action="Open it"
+                        onAct={() => setSel(n.id)} onClose={() => setHushed((h) => [...h, n.id])} />}</li>
                     {i < nodes.length - 1 && <li className={`lk ${flash === nodes[i + 1].id ? "hot" : ""}`} aria-hidden><span className="zap" /></li>}
                   </Fragment>); })}
                 {nodes.length > 0 && <li className="lk dim" aria-hidden />}

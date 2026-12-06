@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, BookOpen, ChevronRight, CircleAlert, Clock, Cog, FileText, GitBranch, LayoutGrid, LogOut, Plug, Plus, Search, Settings as Gear, Sparkles, Workflow } from "lucide-react";
 import { CompanionPanel } from "../components/CompanionPanel";
 import { Logo } from "../components/Logo";
+import { Nudge } from "../components/Nudge";
 import { Notifications } from "../components/Notifications";
 import { portraitUrl } from "../portraits";
 import { needsAttention, useData } from "../lib/data";
@@ -44,6 +45,17 @@ export function Shell({ email, guest = null, companion, profile, onEdit, onProfi
   const toggleAva = (open: boolean) => { setAvaOpen(open); write("lemeau.ava", open ? "open" : "closed"); };
   const swapSide = () => { const n = side === "right" ? "left" : "right"; setSide(n); write("lemeau.ava.side", n); };
   const ask = (t: string) => { toggleAva(true); setOutbox(t); };
+  // Collapse after ~90s of no input (this session only; the saved preference is untouched). A click on the avatar reopens it.
+  useEffect(() => {
+    if (!avaOpen) return;
+    let t = setTimeout(() => setAvaOpen(false), 90000);
+    const bump = () => { clearTimeout(t); t = setTimeout(() => setAvaOpen(false), 90000); };
+    const ev = ["pointermove", "keydown", "pointerdown", "scroll"] as const;
+    ev.forEach((e) => window.addEventListener(e, bump, { passive: true }));
+    return () => { clearTimeout(t); ev.forEach((e) => window.removeEventListener(e, bump)); };
+  }, [avaOpen]);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => { const h = (e: Event) => setToast((e as CustomEvent<string>).detail); window.addEventListener("lemeau:nudge", h); return () => window.removeEventListener("lemeau:nudge", h); }, []);
   const data = useData();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -123,6 +135,7 @@ export function Shell({ email, guest = null, companion, profile, onEdit, onProfi
           <button className="ava-fab" onClick={() => toggleAva(true)} aria-label={`Open ${companion.name}`} title="Open (Ctrl+J)">
             <img src={portraitUrl(companion.avatar.portrait)} alt="" /><span>Ask {companion.name}</span></button>)}
       </div>
+      {toast && <Nudge floating portrait={portraitUrl(companion.avatar.portrait)} name={companion.name} text={toast} action="Open notifications" onAct={() => { setToast(null); go("operations"); }} onClose={() => setToast(null)} />}
       <span hidden><ChevronRight /><Cog /></span>
     </div>
     {ws && <Workspace key={editId ?? "new"} name={companion.name} portrait={portraitUrl(companion.avatar.portrait)} editId={editId} data={data}

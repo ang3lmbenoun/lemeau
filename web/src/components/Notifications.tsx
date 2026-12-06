@@ -13,7 +13,8 @@ export function Notifications({ go, openWorkflow }: { go: (page: string) => void
   const [emailOn, setEmailOn] = useState(false);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const load = useCallback(() => { api.notifications().then((r) => { setItems(r.items); setUnread(r.unread); setEmailOn(r.email_enabled); }).catch(() => undefined); }, []);
+  const seen = useRef<number | null>(null);
+  const load = useCallback(() => { api.notifications().then((r) => { if (seen.current !== null && r.unread > seen.current && r.items[0]) window.dispatchEvent(new CustomEvent("lemeau:nudge", { detail: r.items[0].title })); seen.current = r.unread; setItems(r.items); setUnread(r.unread); setEmailOn(r.email_enabled); }).catch(() => undefined); }, []);
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
   useEffect(() => {
     if (!open) return;
