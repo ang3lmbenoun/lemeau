@@ -225,3 +225,4 @@ def test_sample_emails_follow_the_workflow_name(env):
     assert samples_for("Tenant maintenance requests")[0]["subject"] == "Unit 4B sink"
     assert samples_for("Post ideas for TikTok")[0]["id"] == "sample-s1"
     assert samples_for("Quarterly taxes") == []
+

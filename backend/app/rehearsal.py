@@ -15,6 +15,7 @@ from sqlalchemy.engine import Engine
 from app.spec import WorkflowSpec
 
 MAX_EVENTS = 5
+STALL_AFTER_S = 45
 DONE = ("succeeded", "succeeded_with_warnings", "failed", "needs_user", "cancelled")
 
 
@@ -80,6 +81,10 @@ def report(db: Engine, rehearsal_id: UUID) -> dict[str, Any] | None:
             "SELECT rs.run_id, rs.step_id, rs.status, rs.output, rs.simulated, rs.error_code FROM run_steps rs "
             "JOIN runs r ON r.id=rs.run_id WHERE r.rehearsal_id=:r ORDER BY rs.step_id, rs.attempt"), {"r": rehearsal_id}).mappings().all()
     if any(r["status"] not in DONE for r in runs):
+        age = (datetime.now(timezone.utc) - rh["created_at"]).total_seconds()
+        if age > STALL_AFTER_S and any(r["status"] == "queued" for r in runs):
+            return {"id": str(rehearsal_id), "status": "stalled", "headline": "Nothing picked up the rehearsal", "items": [], "checked": len(runs),
+                    "problems": ["The background worker is not running, so the rehearsal never started. Start it with: docker compose up -d worker. Then rehearse again."]}
         return {"id": str(rehearsal_id), "status": "running", "headline": "Rehearsing…", "items": [], "checked": len(runs)}
 
     by_step = {s.id: s for s in spec.steps}

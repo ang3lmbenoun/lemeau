@@ -26,8 +26,8 @@ TEMPLATES = [
     {"id": "property-requests", "title": "Property requests",
      "sentence": "When a tenant emails a maintenance request, pull out the unit, the problem and how urgent it is, add it to my Requests sheet, and tell me in Slack.",
      "keywords": {"tenant", "tenants", "property", "maintenance", "repair", "unit", "landlord", "rent", "request", "requests"},
-     "sheet": {"name": "Requests", "headers": ["unit", "problem", "urgency"]},
-     "hint": "gmail.new_message -> ai.extract (unit, problem, urgency) -> sheets.upsert_row -> slack.post_message",
+     "sheet": {"name": "Requests", "headers": ["sender", "unit", "problem", "urgency", "message_id"]},
+     "hint": "gmail.new_message -> ai.extract (unit, problem, urgency) -> sheets.upsert_row (range Requests!A:E, row values in this order: sender, unit, problem, urgency, message id; key column E is the message id) -> slack.post_message",
      "samples": [
          {"id": "sample-p1", "subject": "Unit 4B sink", "sender": "Dana Cole <dana@tenant.example>",
           "snippet": "Hi, the kitchen sink in 4B is leaking under the cabinet and the floor is getting wet. Can someone come today?"},
@@ -36,8 +36,8 @@ TEMPLATES = [
     {"id": "social-ideas", "title": "Social post ideas",
      "sentence": "When I email myself a post idea, pull out the platform, the topic and the hook, add it to my Content Calendar sheet, and tell me in Slack.",
      "keywords": {"social", "post", "posts", "content", "calendar", "instagram", "tiktok", "linkedin", "idea", "ideas", "hook"},
-     "sheet": {"name": "Content Calendar", "headers": ["platform", "topic", "hook"]},
-     "hint": "gmail.new_message -> ai.extract (platform, topic, hook) -> sheets.upsert_row -> slack.post_message",
+     "sheet": {"name": "Content Calendar", "headers": ["sender", "platform", "topic", "hook", "message_id"]},
+     "hint": "gmail.new_message -> ai.extract (platform, topic, hook) -> sheets.upsert_row (range Content Calendar!A:E, row values in this order: sender, platform, topic, hook, message id; key column E is the message id) -> slack.post_message",
      "samples": [
          {"id": "sample-s1", "subject": "Post idea", "sender": "Me <me@example.com>",
           "snippet": "TikTok idea: show how I automate a job tracker in 30 seconds. Hook: you are still copying job emails by hand?"},

@@ -39,6 +39,6 @@ export interface Proposal {
 }
 
 export interface RehearsalReport {
-  id?: string; status: "running" | "passed" | "failed"; headline: string;
+  id?: string; status: "running" | "passed" | "failed" | "stalled"; headline: string;
   items: { step: string; ok: boolean; text: string }[]; problems?: string[]; checked?: number; nothing_sent?: boolean;
 }

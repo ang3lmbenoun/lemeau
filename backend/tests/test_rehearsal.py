@@ -55,6 +55,14 @@ def test_report_says_running_until_every_run_finishes(env):
     assert rehearsal.report(env.db, rid)["status"] == "running"
 
 
+def test_report_says_stalled_when_nothing_picks_the_runs_up(env):
+    rid = rehearsal.start(env.db, env.ids["workflow_id"], [payload("m1")], now=env.clock())
+    with env.db.begin() as c:
+        c.execute(text("UPDATE rehearsals SET created_at = now() - interval '5 minutes' WHERE id=:r"), {"r": rid})
+    rep = rehearsal.report(env.db, rid)
+    assert rep["status"] == "stalled" and "docker compose up -d worker" in rep["problems"][0]
+
+
 def test_a_node_with_an_effect_and_no_preview_blocks_instead_of_writing(env):
     engine = make_engine(env.db, env.world, env.clock, previews={})
     rid = rehearsal.start(env.db, env.ids["workflow_id"], [payload("m1")], now=env.clock())
