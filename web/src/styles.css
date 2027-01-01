@@ -536,3 +536,9 @@ h1, h2, h3 { color: var(--ink); margin: 0; font-weight: 600; }
 .tpl-steps .tick { flex: none; width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--primary-border); background: var(--card); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
 .tpl-steps .tick.on { background: var(--primary); border-color: var(--primary); }
 .tpl-sample { color: var(--muted); }
+
+.app-conn { margin-bottom: 8px; padding: 10px 12px; }
+.app-conn-h { display: flex; align-items: center; gap: 10px; }
+.app-conn-b { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
+.tpl-setup { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.conn-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

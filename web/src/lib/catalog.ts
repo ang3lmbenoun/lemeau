@@ -1,10 +1,11 @@
 import type { MarkName } from "./marks";
 
 /** The Lems a person can add by hand. `built` false shows up as "Coming later". `defaults` fill a new Lem so it is valid as soon as it is placed. */
-export interface Field { key: string; label: string; hint?: string; long?: boolean; placeholder?: string }
+export interface Field { key: string; label: string; hint?: string; long?: boolean; placeholder?: string; map?: boolean }
+export type Provider = "google" | "slack" | "llm" | "discord" | "telegram" | "notion" | "airtable";
 export interface Lem {
   type: string; kind: "trigger" | "action" | "logic"; label: string; plain: string; mark: MarkName;
-  provider: "google" | "slack" | "llm" | null; built: boolean; keywords: string; fields: Field[];
+  provider: Provider | null; built: boolean; keywords: string; fields: Field[];
   defaults: Record<string, unknown>; effect?: boolean;
 }
 
@@ -49,6 +50,32 @@ export const CATALOG: Lem[] = [
       { key: "channel", label: "Channel", placeholder: "#alerts" },
       { key: "text", label: "Message", long: true, placeholder: "New email: {{ trigger.message.subject }}" }],
     defaults: { channel: "<ASK: Which Slack channel?>", text: "New email: {{ trigger.message.subject }}" } },
+  { type: "discord.post_message", kind: "action", label: "Post to Discord", plain: "Sends a message to a Discord channel", mark: "discord", provider: "discord", built: true, effect: true,
+    keywords: "discord message post notify channel tell ping server",
+    fields: [{ key: "text", label: "Message", long: true, placeholder: "New email: {{ trigger.message.subject }}" }],
+    defaults: { text: "New email: {{ trigger.message.subject }}" } },
+  { type: "telegram.send_message", kind: "action", label: "Message on Telegram", plain: "Sends you a Telegram message", mark: "telegram", provider: "telegram", built: true, effect: true,
+    keywords: "telegram message notify chat bot tell ping phone",
+    fields: [
+      { key: "chat_id", label: "Your chat number", hint: "Message @userinfobot in Telegram and it replies with your number." },
+      { key: "text", label: "Message", long: true, placeholder: "New email: {{ trigger.message.subject }}" }],
+    defaults: { chat_id: "<ASK: What is your Telegram chat number?>", text: "New email: {{ trigger.message.subject }}" } },
+  { type: "notion.create_page", kind: "action", label: "Add a Notion page", plain: "Adds a page to a Notion database", mark: "notion", provider: "notion", built: true, effect: true,
+    keywords: "notion page database add save log notes",
+    fields: [
+      { key: "database_id", label: "Database link", hint: "Open the database as a full page and copy its link." },
+      { key: "title", label: "Page title", placeholder: "{{ trigger.message.subject }}" },
+      { key: "fields", label: "Other columns", long: true, map: true, hint: "One per line: Column = value. The column must exist in your database." }],
+    defaults: { database_id: "<ASK: Which Notion database? Paste its link.>", title: "{{ trigger.message.subject }}", fields: { Sender: "{{ trigger.message.sender }}" } } },
+  { type: "airtable.upsert_record", kind: "action", label: "Add or update an Airtable row", plain: "Keeps an Airtable table up to date", mark: "airtable", provider: "airtable", built: true, effect: true,
+    keywords: "airtable base table row record add update save log",
+    fields: [
+      { key: "base_id", label: "Base link", hint: "Open the base and copy its link." },
+      { key: "table", label: "Table name", placeholder: "Leads" },
+      { key: "key_field", label: "Field that identifies a row", placeholder: "Message ID" },
+      { key: "key", label: "Value that identifies a row", placeholder: "{{ trigger.message.id }}" },
+      { key: "fields", label: "Other fields", long: true, map: true, hint: "One per line: Field = value. The field must exist in your table." }],
+    defaults: { base_id: "<ASK: Which Airtable base? Paste its link.>", table: "<ASK: What is the table called?>", key_field: "Message ID", key: "{{ trigger.message.id }}", fields: { Sender: "{{ trigger.message.sender }}" } } },
   { type: "flow.branch", kind: "logic", label: "Choose a path", plain: "Does different things depending on a condition", mark: "branch", provider: null, built: false,
     keywords: "branch if condition path choose split", fields: [], defaults: {} },
   { type: "postgres.query", kind: "action", label: "Run a database query", plain: "Reads or writes your database", mark: "postgres", provider: null, built: false,

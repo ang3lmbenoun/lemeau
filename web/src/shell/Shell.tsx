@@ -126,7 +126,7 @@ export function Shell({ email, guest = null, companion, profile, onEdit, onProfi
           {page === "operations" && <Operations data={data} open={open} />}
           {page === "connections" && <Connections data={data} refresh={data.refresh} />}
           {page === "knowledge" && <Soon title="Knowledge" text="Notes, documents and examples your companion can learn from. Coming later." />}
-          {page === "templates" && <Templates name={companion.name} build={startBuild} />}
+          {page === "templates" && <Templates name={companion.name} open={open} connect={() => go("connections")} />}
           {page === "settings" && <Settings email={email} guest={!!guest} onEdit={onEdit} onLogout={onLogout} />}
         </main>
         <CompanionPanel companion={companion} profile={profile} onProfile={onProfile} onEdit={onEdit} inputRef={input}

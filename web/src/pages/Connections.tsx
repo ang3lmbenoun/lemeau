@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { ApiError, api, type LlmForm } from "../api";
-import { cap, type Data } from "../lib/data";
+import { useEffect, useState } from "react";
+import { ApiError, api, type AppProvider, type LlmForm } from "../api";
+import type { Data } from "../lib/data";
+import type { Credential } from "../types";
 import { AppMark, type MarkName } from "../lib/marks";
 
 const PROVIDERS: { id: LlmForm["provider"]; name: string; mark: MarkName; keyHint: string }[] = [
@@ -58,14 +59,65 @@ function AiModel({ onSaved }: { onSaved: () => void }) {
     </section>);
 }
 
+const MARKS: Record<string, MarkName> = { google: "google", slack: "slack", discord: "discord", telegram: "telegram", notion: "notion", airtable: "airtable", llm: "agent" };
+
+/** One app you connect by pasting a key. The key is checked against the app first, stored encrypted, and never shown again. */
+function AppCard({ p, cred, onSaved }: { p: AppProvider; cred?: Credential; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const ready = p.fields.every((f) => (vals[f.key] ?? "").trim().length > 5);
+  async function go() {
+    setBusy(true); setMsg(null);
+    const v = Object.fromEntries(Object.entries(vals).map(([k, x]) => [k, x.trim()]));
+    try {
+      await api.appCheck(p.id, v);
+      const r = await api.appSave(p.id, v);
+      setVals({}); setMsg({ ok: true, text: `Connected as ${r.account_label}.` }); setOpen(false); onSaved();
+    } catch (e) { setMsg({ ok: false, text: e instanceof ApiError ? e.message : "Couldn't check that key." }); }
+    finally { setBusy(false); }
+  }
+  const good = cred?.status === "healthy";
+  return (
+    <section className="panel app-conn" aria-label={p.name}>
+      <div className="app-conn-h">
+        <span className="lem-tile sm"><AppMark name={MARKS[p.id] ?? "bolt"} size={18} /></span>
+        <div style={{ flex: 1, minWidth: 0 }}><b>{p.name}</b>
+          <small className="muted" style={{ display: "block" }}>{cred ? cred.account_label || "Connected" : p.free}</small></div>
+        {cred && <span className={`tag ${good ? "ok" : "warn"}`}>{good ? "connected" : "needs attention"}</span>}
+        <button className="btn sm" aria-expanded={open} onClick={() => setOpen(!open)}>{cred ? "Replace key" : "Connect"}</button>
+      </div>
+      {open && (<div className="app-conn-b">
+        <ol className="tpl-steps" style={{ margin: "8px 0" }}>{p.steps.map((s, i) => <li key={i}><span>{s}</span></li>)}</ol>
+        {p.fields.map((f) => (
+          <label className="fld" key={f.key}><span>{f.label}</span>
+            <input type="password" autoComplete="off" value={vals[f.key] ?? ""} placeholder={f.placeholder || "Paste it here"} onChange={(e) => { setVals({ ...vals, [f.key]: e.target.value }); setMsg(null); }} />
+            {f.hint && <small>{f.hint}</small>}</label>))}
+        <button className="btn primary" disabled={busy || !ready} onClick={go}>{busy ? "Checking…" : "Check and save"}</button>
+      </div>)}
+      {msg && <p role="status" className={msg.ok ? "ok-text" : "need"} style={{ margin: "8px 0 0" }}>{msg.text}</p>}
+    </section>);
+}
+
 export function Connections({ data, refresh }: { data: Data; refresh?: () => void }) {
+  const [providers, setProviders] = useState<AppProvider[]>([]);
+  useEffect(() => { api.providers().then((r) => setProviders(r.providers)).catch(() => setProviders([])); }, []);
+  const by = (id: string) => data.credentials.find((c) => c.provider === id);
+  const google = by("google"), llm = by("llm");
   return (
     <div>
       <div className="page-h"><h1>Connections</h1></div>
-      {data.credentials.length === 0 ? <div className="panel muted">{data.loaded ? "No accounts connected." : "Loading…"}</div> : (
-        <table className="table"><thead><tr><th>App</th><th>Account</th><th>Status</th></tr></thead><tbody>
-          {data.credentials.map((c) => <tr key={c.ref}><td>{c.provider === "llm" ? "AI model" : cap(c.provider)}</td><td className="muted">{c.account_label}</td><td><span className={`tag ${c.status === "healthy" ? "ok" : "warn"}`}>{c.status}</span></td></tr>)}
-        </tbody></table>)}
+      <p className="muted" style={{ marginTop: 0 }}>Paste a key once. Lemeau checks it, stores it encrypted, and never shows it again.</p>
+      <section className="panel app-conn" aria-label="Google">
+        <div className="app-conn-h">
+          <span className="lem-tile sm"><AppMark name="google" size={18} /></span>
+          <div style={{ flex: 1 }}><b>Google</b><small className="muted" style={{ display: "block" }}>{google ? google.account_label : "Gmail and Google Sheets. Set up in the server settings for now."}</small></div>
+          {google && <span className={`tag ${google.status === "healthy" ? "ok" : "warn"}`}>{google.status === "healthy" ? "connected" : "needs attention"}</span>}
+        </div>
+      </section>
+      {providers.map((p) => <AppCard key={p.id} p={p} cred={by(p.id)} onSaved={() => refresh?.()} />)}
+      {llm && <p className="muted" style={{ margin: "6px 0" }}>AI model: {llm.account_label}</p>}
       <div style={{ height: 14 }} />
       <AiModel onSaved={() => refresh?.()} />
     </div>);

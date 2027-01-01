@@ -39,6 +39,10 @@ export function describeNode(n: SpecNode): Described {
       const c = real(p.channel);
       line = c ? `Posts a short note in ${c}.` : "Posts a short note in a Slack channel.";
       break; }
+    case "discord.post_message": title = "Tell you in Discord"; line = "Posts a short note in your Discord channel."; break;
+    case "telegram.send_message": title = "Message you on Telegram"; line = "Sends you a short Telegram message."; break;
+    case "notion.create_page": title = "Save to Notion"; line = "Adds a page to your Notion database."; break;
+    case "airtable.upsert_record": title = "Save to Airtable"; line = "Adds a row to your Airtable table, or updates it if it's already there."; break;
     case "ai.agent": title = "AI Agent"; line = real(p.instructions) ? `Asks your AI model: ${String(p.instructions).slice(0, 90)}` : "Asks your own AI model to think and answer."; break;
     case "webhook.receive": title = "A webhook is called"; line = "Starts when another app sends data to Lemeau."; break;
     case "flow.branch": title = "Choose a path"; line = "Does different things depending on a condition."; break;

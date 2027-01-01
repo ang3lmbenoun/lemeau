@@ -113,7 +113,7 @@ describe("Rehearsal", () => {
 
 describe("Build: refresh, connections, pointing", () => {
   it("brings back the proposal that was open before a refresh, with the answers so far", async () => {
-    vi.spyOn(api, "templates").mockResolvedValue({ templates: [] });
+    vi.spyOn(api, "templates").mockResolvedValue({ templates: [], details: {}, sinks: [], notifies: [] });
     vi.spyOn(api, "getDraft").mockResolvedValue({ draft: { message: "track my job emails", proposal: { ok: true, tries: 1, plain_summary: "x", spec, needs, problems: [], issues: [] }, answers: { "steps[2].params.channel": "jobs" } } });
     render(<Build name="Ava" open={() => {}} go={() => {}} />);
     await screen.findByText("Ava needs 3 answers");
@@ -122,7 +122,7 @@ describe("Build: refresh, connections, pointing", () => {
   });
 
   it("says which app to connect first and links to Connections; shows risk notes and points at the first open step", async () => {
-    vi.spyOn(api, "templates").mockResolvedValue({ templates: [] });
+    vi.spyOn(api, "templates").mockResolvedValue({ templates: [], details: {}, sinks: [], notifies: [] });
     vi.spyOn(api, "getDraft").mockResolvedValue({ draft: null });
     const issues = [
       { code: "credential.missing", path: "steps[1]", message: "needs a google connection", severity: "error" },
@@ -143,7 +143,7 @@ describe("Build: refresh, connections, pointing", () => {
 
 describe("Build from the Overview", () => {
   it("starts building the sentence it was handed, without reopening an old draft", async () => {
-    vi.spyOn(api, "templates").mockResolvedValue({ templates: [] });
+    vi.spyOn(api, "templates").mockResolvedValue({ templates: [], details: {}, sinks: [], notifies: [] });
     const old = vi.spyOn(api, "getDraft").mockResolvedValue({ draft: null });
     const propose = vi.spyOn(api, "propose").mockResolvedValue({ ok: true, tries: 1, plain_summary: "x", spec, needs, problems: [], issues: [] });
     render(<Build name="Ava" seed="track my job emails" open={() => {}} go={() => {}} />);

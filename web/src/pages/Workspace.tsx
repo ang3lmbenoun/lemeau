@@ -19,8 +19,9 @@ const saveDraft = (v: unknown) => { try { v ? localStorage.setItem(DRAFT, JSON.s
 
 const label = (t: string) => nodeInfo(t).label;
 /** Turns a field's stored value into text a person can edit, and back. */
-const show = (v: unknown): string => (typeof v === "string" ? v : Array.isArray(v) ? v.join("\n") : v && typeof v === "object" ? Object.keys(v).join("\n") : "");
+const show = (v: unknown, f?: Field): string => (f?.map && v && typeof v === "object" && !Array.isArray(v) ? Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k} = ${x}`).join("\n") : typeof v === "string" ? v : Array.isArray(v) ? v.join("\n") : v && typeof v === "object" ? Object.keys(v).join("\n") : "");
 function parse(f: Field, text: string, cur: unknown): unknown {
+  if (f.map) return Object.fromEntries(text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf("="); return i < 0 ? [l, ""] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
   if (Array.isArray(cur)) return text.split("\n");
   if (cur && typeof cur === "object") return Object.fromEntries(text.split("\n").map((k) => k.trim()).filter(Boolean).map((k) => [k, (cur as Record<string, unknown>)[k] ?? "string"]));
   return f.key === "spreadsheet_id" || f.key === "channel" ? cleanAnswer(`.${f.key}`, text) : text;
@@ -212,7 +213,7 @@ export function Workspace({ name, portrait, editId, data, back, open }: {
               <select value={picked.credential ?? ""} onChange={(e) => change(setCredential(spec, picked.id, e.target.value))}>
                 <option value="">Choose one…</option>{creds(lem.provider).map((c) => <option key={c.ref} value={c.ref}>{c.account_label || c.ref}</option>)}</select>
               {creds(lem.provider).length === 0 && <small>None yet. Add one in Connections{lem.provider === "llm" ? ' under "Connect your own AI model"' : ""}.</small>}</label>)}
-            {lem.fields.map((f) => { const cur = picked.params?.[f.key]; const val = show(cur); const asked = val.includes("<ASK:"); return (
+            {lem.fields.map((f) => { const cur = picked.params?.[f.key]; const val = show(cur, f); const asked = val.includes("<ASK:"); return (
               <label className="fld" key={f.key}><span>{f.label}</span>
                 {f.long ? <textarea rows={3} value={val} placeholder={f.placeholder} onChange={(e) => change(setParam(spec, picked.id, f.key, parse(f, e.target.value, cur)))} />
                   : <input value={val} placeholder={f.placeholder} onChange={(e) => change(setParam(spec, picked.id, f.key, parse(f, e.target.value, cur)))} />}

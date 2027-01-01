@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 /** One-colour marks of the apps Lemeau connects to. They take the colour of the text around them (currentColor),
  *  so the app's own brand colours never clash with Lemeau's. Gmail, Google Sheets, Google, Claude, Gemini and PostgreSQL
  *  come from the CC0 Simple Icons set. Slack, ChatGPT and the generic steps are drawn here. */
-export type MarkName = "gmail" | "sheets" | "google" | "claude" | "gemini" | "postgres" | "slack" | "chatgpt" | "ai" | "agent" | "clock" | "webhook" | "branch" | "bolt";
+export type MarkName = "gmail" | "sheets" | "google" | "claude" | "gemini" | "postgres" | "slack" | "chatgpt" | "ai" | "agent" | "clock" | "webhook" | "branch" | "bolt" | "discord" | "telegram" | "notion" | "airtable";
 
 const FILL: Partial<Record<MarkName, string>> = {
   gmail: "M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z",
@@ -23,6 +23,10 @@ const STROKE: Partial<Record<MarkName, string>> = {
   webhook: "M10 14a3.5 3.5 0 105-3 M14 10l-3.5 6 M7 17.5a3 3 0 105.5-1.5",
   branch: "M6 3v12 M6 15a3 3 0 100 6 3 3 0 000-6z M18 6a3 3 0 100 6 3 3 0 000-6z M18 12c0 4-6 3-12 3",
   bolt: "M13 3L5 14h6l-1 7 8-11h-6z",
+  discord: "M5 6h14a2 2 0 012 2v7a2 2 0 01-2 2h-7l-4 3v-3H5a2 2 0 01-2-2V8a2 2 0 012-2z M9 11h.01 M15 11h.01",
+  telegram: "M21 4L3 11l6.5 2.5L12 20l3-5.5L21 4z M9.5 13.5L21 4",
+  notion: "M5 4h14v16H5z M9 16V8l6 8V8",
+  airtable: "M12 3l9 4-9 4-9-4z M3 12l9 4 9-4 M3 16.5l9 4 9-4",
 };
 
 export function AppMark({ name, size = 18 }: { name: MarkName; size?: number }) {

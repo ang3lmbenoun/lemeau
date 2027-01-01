@@ -3,6 +3,11 @@ import type { ChatMessage, Companion, Credential, NodeEntry, Notice, ProfileResp
 
 export interface LlmForm { provider: "claude" | "chatgpt" | "gemini" | "other"; api_key: string; model?: string | null; base_url?: string | null }
 
+export interface AppProvider { id: string; name: string; mark: string; free: string; steps: string[]; fields: { key: string; label: string; placeholder: string; hint: string }[] }
+export interface Detail { key: string; label: string; hint?: string; placeholder?: string }
+export interface TemplateInfo { id: string; title: string; sentence: string; query: string; sink: boolean; tab: string | null; columns: string[]; sheet: { name: string; headers: string[] } | null; samples: { subject: string; snippet: string }[] }
+export interface TemplatesResponse { templates: TemplateInfo[]; details: Record<string, Detail[]>; sinks: string[]; notifies: string[] }
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
@@ -44,7 +49,11 @@ export const api = {
   workflow: (id: string) => call<WorkflowDetail>(`/workflows/${id}`),
   nodes: () => call<NodeEntry[]>("/nodes"),
   propose: (message: string) => call<Proposal>("/brain/propose", { method: "POST", body: body({ message }) }),
-  templates: () => call<{ templates: { id: string; title: string; sentence: string; sheet?: { name: string; headers: string[] } | null; samples?: { subject: string; snippet: string }[] }[] }>("/brain/templates"),
+  templates: () => call<TemplatesResponse>("/brain/templates"),
+  buildTemplate: (id: string, answers: Record<string, string>) => call<{ id: string; status: string }>(`/brain/templates/${id}/build`, { method: "POST", body: body({ answers }) }),
+  providers: () => call<{ providers: AppProvider[] }>("/connections/providers"),
+  appCheck: (provider: string, values: Record<string, string>) => call<{ ok: boolean; account_label: string }>(`/connections/${provider}/check`, { method: "POST", body: body({ values }) }),
+  appSave: (provider: string, values: Record<string, string>) => call<{ ref: string; account_label: string }>(`/connections/${provider}`, { method: "POST", body: body({ values }) }),
   getDraft: () => call<{ draft: { message: string; proposal: Proposal; answers: Record<string, string> } | null }>("/brain/draft"),
   putDraft: (d: { message: string; proposal: Proposal; answers: Record<string, string> }) => call<{ ok: boolean }>("/brain/draft", { method: "PUT", body: body(d) }),
   clearDraft: () => call<{ ok: boolean }>("/brain/draft", { method: "DELETE" }),
