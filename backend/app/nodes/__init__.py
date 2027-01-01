@@ -5,11 +5,14 @@ from app.google_oauth import _load
 from app.engine.errors import StepError
 from app.nodes.ai import extract, extract_openai
 from app.nodes.llm import run_agent
+from app import connections
+from app.nodes.apps import airtable_upsert, discord_post, notion_create_page, telegram_send
 from app.nodes.sheets import upsert_row
 from app.nodes.slack import REF as SLACK_REF, post_message
 
 # Node types that have a real handler. The API refuses to activate a workflow that uses anything else.
-IMPLEMENTED_NODES = {"gmail.new_message", "sheets.upsert_row", "slack.post_message", "ai.extract", "ai.agent"}
+IMPLEMENTED_NODES = {"gmail.new_message", "sheets.upsert_row", "slack.post_message", "ai.extract", "ai.agent",
+                     "discord.post_message", "telegram.send_message", "notion.create_page", "airtable.upsert_record"}
 
 
 def build_handlers(db, crypto, cfg, http):
@@ -48,4 +51,21 @@ def build_handlers(db, crypto, cfg, http):
             raise StepError("llm.auth", "auth", "The AI model connection needs to be reconnected")
         return run_agent(http, blob, ctx.params)
 
-    return {"sheets.upsert_row": sheets_upsert, "slack.post_message": slack_post, "ai.extract": ai_extract, "ai.agent": ai_agent}
+    def saved_key(ctx, provider):
+        return connections.load(db, crypto, ctx.user_id, ctx.credential or connections.ref_for(provider), provider)
+
+    def discord(ctx):
+        return discord_post(http, saved_key(ctx, "discord"), ctx.params)
+
+    def telegram(ctx):
+        return telegram_send(http, saved_key(ctx, "telegram"), ctx.params)
+
+    def notion(ctx):
+        return notion_create_page(http, saved_key(ctx, "notion")["token"], ctx.params, ctx.idempotency_key)
+
+    def airtable(ctx):
+        return airtable_upsert(http, saved_key(ctx, "airtable")["token"], ctx.params)
+
+    return {"sheets.upsert_row": sheets_upsert, "slack.post_message": slack_post, "ai.extract": ai_extract, "ai.agent": ai_agent,
+            "discord.post_message": discord, "telegram.send_message": telegram, "notion.create_page": notion,
+            "airtable.upsert_record": airtable}

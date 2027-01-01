@@ -37,3 +37,29 @@ def slack_post_message(ctx) -> dict:
     p = ctx.params
     return {"simulated": True, "action": "post_message", "channel": str(p.get("channel", "")),
             "summary": f"Would post in {p.get('channel', 'the channel')}: {_short(p.get('text', ''))}"}
+
+
+@preview("discord.post_message")
+def discord_post_message(ctx) -> dict:
+    return {"simulated": True, "action": "post_message", "summary": f"Would post in Discord: {_short(ctx.params.get('text', ''))}"}
+
+
+@preview("telegram.send_message")
+def telegram_send_message(ctx) -> dict:
+    p = ctx.params
+    return {"simulated": True, "action": "send_message", "chat_id": str(p.get("chat_id", "")),
+            "summary": f"Would message you in Telegram: {_short(p.get('text', ''))}"}
+
+
+@preview("notion.create_page")
+def notion_create_page(ctx) -> dict:
+    p = ctx.params
+    return {"simulated": True, "action": "create_page", "fields": p.get("fields"),
+            "summary": f"Would add a page to Notion titled {_short(p.get('title', ''), 80)}"}
+
+
+@preview("airtable.upsert_record")
+def airtable_upsert_record(ctx) -> dict:
+    p = ctx.params
+    return {"simulated": True, "action": "upsert_record", "key": str(p.get("key", "")), "fields": p.get("fields"),
+            "summary": f"Would add or update the Airtable row where {p.get('key_field', 'the key field')} is {_short(p.get('key', ''), 60)}"}

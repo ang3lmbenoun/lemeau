@@ -16,8 +16,8 @@ from app.config import Settings, get_settings
 from app.engine.errors import StepError
 from app.routes_chat import get_chat_client, over_limit
 from app.routes_oauth import get_db
-from app.routes_workflows import _credentials, _issues
-from app.templates import TEMPLATES
+from app import templates as tpl
+from app.routes_workflows import _credentials, _issues, create_workflow
 
 router = APIRouter(prefix="/brain")
 
@@ -78,8 +78,27 @@ def clear_draft(user_id: UUID = Depends(current_user), db: Engine = Depends(get_
 
 @router.get("/templates")
 def templates():
-    """Starter sentences. Each one is a real request the brain can turn into a workflow."""
-    return {"templates": [{"id": t["id"], "title": t["title"], "sentence": t["sentence"], "sheet": t.get("sheet"), "samples": t.get("samples", [])} for t in TEMPLATES]}
+    """Ready-made workflows, with the choices each one offers (where to save, where to be told) and the follow-up questions."""
+    return {"templates": [tpl.public(t) for t in tpl.TEMPLATES], "details": tpl.DETAILS,
+            "sinks": list(tpl.SINKS), "notifies": list(tpl.NOTIFIES)}
+
+
+class TemplateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    answers: dict[str, str] = Field(default_factory=dict, max_length=20)
+
+
+@router.post("/templates/{template_id}/build")
+def build_template(template_id: str, body: TemplateIn, user_id: UUID = Depends(current_user), db: Engine = Depends(get_db),
+                   cfg: Settings = Depends(get_settings)):
+    """Builds the workflow straight from the template. No AI is asked, so the steps and sheet columns are always the same."""
+    if any(len(v) > 600 for v in body.answers.values()):
+        raise HTTPException(422, {"code": "template.too_long", "message": "One of the answers is too long."})
+    try:
+        spec = tpl.build_spec(template_id, body.answers, _credentials(db, user_id))
+    except tpl.TemplateError as err:
+        raise HTTPException(422, {"code": err.code, "message": err.message, **err.extra})
+    return create_workflow(spec, user_id, db, cfg)
 
 
 class FixIn(BaseModel):
